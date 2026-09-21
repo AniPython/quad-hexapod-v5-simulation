@@ -6,10 +6,14 @@ import { robotConfig } from './robotConfig.js';
 import { createRobotPivots, createServoController } from './servoController.js';
 import { createServoPanel } from './servoPanel.js';
 import { alignModelWithGround } from './modelPlacement.js';
+import { createTimeline } from './timeline.js';
+import { createTimelinePanel } from './timelinePanel.js';
 import './style.css';
 
 const viewport = document.querySelector('#app');
-const servoPanel = createServoPanel();
+let timeline = null;
+const timelinePanel = createTimelinePanel();
+const servoPanel = createServoPanel({ onBeforeEdit: () => timeline?.pause() });
 
 // 创建浅灰色场景。
 const scene = new THREE.Scene();
@@ -118,9 +122,15 @@ loader.load(
         onPoseChange: () => alignModelWithGround(modelRoot),
       });
       servoPanel.connect(servoController);
+      timeline = createTimeline(servoController, {
+        onPose: (angles) => servoPanel.syncAngles(angles),
+        onChange: (state) => timelinePanel.render(state),
+      });
+      timelinePanel.connect(timeline);
       console.log('12 舵机控制配置（枢轴由网格估算，尚未实物校准）：', robotConfig);
     } catch (error) {
       servoPanel.fail('关节初始化失败，请查看控制台。');
+      timelinePanel.fail('关节初始化失败，时间轴暂不可用。');
       console.error('机器人关节绑定失败：', error);
     }
 
@@ -156,6 +166,7 @@ loader.load(
   (error) => {
     if (disposed) return;
     servoPanel.fail('模型加载失败，暂时无法编辑姿态。');
+    timelinePanel.fail('模型加载失败，时间轴暂不可用。');
     console.error('六足机器人模型加载失败，请确认 public/models/hexapod.glb 存在且为有效 GLB 文件。', error);
   },
 );
@@ -170,7 +181,11 @@ function resize() {
 window.addEventListener('resize', resize);
 
 // 每帧更新控制器，以便阻尼持续生效。
-renderer.setAnimationLoop(() => {
+let previousTime = null;
+renderer.setAnimationLoop((now) => {
+  const deltaMs = previousTime === null ? 0 : now - previousTime;
+  previousTime = now;
+  timeline?.tick(deltaMs);
   controls.update();
   renderer.render(scene, camera);
 });
@@ -179,6 +194,8 @@ renderer.setAnimationLoop(() => {
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
+    timelinePanel.dispose();
+    timeline = null;
     servoPanel.dispose();
     window.removeEventListener('resize', resize);
     renderer.setAnimationLoop(null);

@@ -3,10 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>六足机器人 · 一键姿态</title>
+    <title>Robot Studio · 六足机器人动作编辑</title>
   </head>
   <body>
-    <main id="app" aria-label="可旋转、缩放和平移的三维场景"></main>
+    <main id="app" aria-label="可旋转、缩放和平移的三维场景">
+      <aside class="scene-hint">左键拖动旋转 · 滚轮缩放 · 右键拖动平移</aside>
+    </main>
     <aside class="servo-panel" aria-labelledby="servo-panel-title">
       <header class="panel-header">
         <h1 id="servo-panel-title">机器人姿态</h1>
@@ -23,7 +25,47 @@
         <div id="servo-groups"></div>
       </details>
     </aside>
-    <aside class="scene-hint">左键拖动旋转 · 滚轮缩放 · 右键拖动平移</aside>
+    <section id="timeline-panel" aria-labelledby="timeline-title">
+      <div class="timeline-toolbar">
+        <h2 id="timeline-title">时间轴</h2>
+        <output id="timeline-readout">0 / 0ms · 已停止</output>
+        <div class="motion-files">
+          <button id="save-motion" type="button" disabled>保存动作</button>
+          <button id="load-motion" type="button" disabled>载入动作</button>
+          <input id="motion-file" type="file" accept=".json,application/json" hidden />
+        </div>
+      </div>
+      <div class="timeline-track">
+        <div id="timeline-ticks" aria-hidden="true"></div>
+        <div class="timeline-line">
+          <div id="timeline-markers" aria-label="关键帧"></div>
+          <span id="timeline-cursor" aria-hidden="true"></span>
+        </div>
+      </div>
+      <input id="timeline-scrub" type="range" min="0" max="1500" step="any" value="0" aria-label="预览时间" disabled />
+      <div class="timeline-controls">
+        <div class="transport-controls">
+          <button id="timeline-play" type="button" disabled>播放</button>
+          <button id="timeline-pause" type="button" disabled>暂停</button>
+          <button id="timeline-stop" type="button" disabled>停止</button>
+          <label><input id="timeline-loop" type="checkbox" disabled /> 循环</label>
+          <label for="timeline-speed">速度</label>
+          <select id="timeline-speed" disabled>
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option><option value="1.5">1.5×</option>
+            <option value="2">2×</option><option value="4">4×</option>
+          </select>
+        </div>
+        <div class="keyframe-controls">
+          <label for="keyframe-time">保存到</label>
+          <input id="keyframe-time" type="number" min="0" step="500" value="0" aria-label="关键帧时间，毫秒" disabled />
+          <span>ms</span>
+          <button id="add-keyframe" type="button" disabled>添加关键帧</button>
+          <button id="remove-keyframe" type="button" disabled>删除此帧</button>
+        </div>
+      </div>
+      <p id="timeline-message" role="status">正在加载机器人…</p>
+    </section>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

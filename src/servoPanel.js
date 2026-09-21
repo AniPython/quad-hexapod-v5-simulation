@@ -2,7 +2,7 @@ import { robotConfig, servoGroups } from './robotConfig.js';
 import { poses, poseOptions } from './poses.js';
 
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
-export function createServoPanel() {
+export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
   const container = document.querySelector('#servo-groups');
   const reset = document.querySelector('#reset-servos');
   const status = document.querySelector('#servo-status');
@@ -41,7 +41,7 @@ export function createServoPanel() {
       slider.type = 'range';
       slider.min = String(config.min);
       slider.max = String(config.max);
-      slider.step = '1';
+      slider.step = 'any';
       slider.value = String(config.home);
       slider.disabled = true;
       slider.dataset.servo = name;
@@ -61,8 +61,9 @@ export function createServoPanel() {
   function showAngle(name, angle) {
     const { slider, output } = rows.get(name);
     slider.value = String(angle);
-    output.value = `${angle}°`;
-    slider.setAttribute('aria-valuetext', `${angle} 度`);
+    const displayAngle = Number(angle.toFixed(1));
+    output.value = `${displayAngle}°`;
+    slider.setAttribute('aria-valuetext', `${displayAngle} 度`);
   }
   function fail(message) {
     rows.forEach(({ slider }) => { slider.disabled = true; });
@@ -79,6 +80,7 @@ export function createServoPanel() {
     const id = button.dataset.pose;
     if (!poseButtons.has(id)) return;
     try {
+      onBeforeEdit();
       const angles = controller.applyPose(poses[id]);
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose(id);
@@ -92,6 +94,7 @@ export function createServoPanel() {
     const name = event.target.dataset.servo;
     if (!rows.has(name) || !controller) return;
     try {
+      onBeforeEdit();
       showAngle(name, controller.setServoAngle(name, Number(event.target.value)));
       markPose();
       status.textContent = `自定义姿态 · ${name}：${rows.get(name).output.value}`;
@@ -103,6 +106,7 @@ export function createServoPanel() {
   function onReset() {
     if (!controller) return;
     try {
+      onBeforeEdit();
       Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
       markPose();
       status.textContent = '全部 12 个舵机已恢复 90°。';
@@ -124,6 +128,11 @@ export function createServoPanel() {
       poseButtons.forEach((button) => { button.disabled = false; });
       markPose();
       status.textContent = '选择上方姿态即可开始。';
+    },
+    syncAngles(angles) {
+      Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
+      markPose();
+      status.textContent = '时间轴姿态预览';
     },
     fail,
     dispose() {

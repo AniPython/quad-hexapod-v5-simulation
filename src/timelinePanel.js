@@ -1,0 +1,172 @@
+// 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
+export function createTimelinePanel() {
+  const panel = document.querySelector('#timeline-panel');
+  const draftTime = panel.querySelector('#keyframe-time');
+  const add = panel.querySelector('#add-keyframe');
+  const remove = panel.querySelector('#remove-keyframe');
+  const play = panel.querySelector('#timeline-play');
+  const pause = panel.querySelector('#timeline-pause');
+  const stop = panel.querySelector('#timeline-stop');
+  const loop = panel.querySelector('#timeline-loop');
+  const speed = panel.querySelector('#timeline-speed');
+  const scrub = panel.querySelector('#timeline-scrub');
+  const markers = panel.querySelector('#timeline-markers');
+  const cursor = panel.querySelector('#timeline-cursor');
+  const ticks = panel.querySelector('#timeline-ticks');
+  const readout = panel.querySelector('#timeline-readout');
+  const message = panel.querySelector('#timeline-message');
+  const save = panel.querySelector('#save-motion');
+  const load = panel.querySelector('#load-motion');
+  const file = panel.querySelector('#motion-file');
+  const listeners = new AbortController();
+  let timeline = null;
+  let markerSignature = '';
+  let disposed = false;
+
+  function validDraftTime() {
+    const value = Number(draftTime.value);
+    if (!draftTime.value.trim() || !Number.isSafeInteger(value) || value < 0) {
+      throw new Error('请输入非负整数时间，单位为毫秒');
+    }
+    return value;
+  }
+  function render(state = timeline?.getState()) {
+    if (!timeline || !state) return;
+    const { time, duration, keyframes, status } = state;
+    const displayEnd = Math.max(1500, Math.ceil(duration / 500) * 500);
+    const signature = `${displayEnd}:${keyframes.map((frame) => frame.time).join(',')}`;
+    if (signature !== markerSignature) {
+      markers.replaceChildren();
+      for (const frame of keyframes) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'keyframe-marker';
+        button.dataset.time = String(frame.time);
+        button.style.left = `${frame.time / displayEnd * 100}%`;
+        button.title = `${frame.time}ms：点击预览或更新此帧`;
+        button.setAttribute('aria-label', `预览 ${frame.time} 毫秒关键帧`);
+        markers.appendChild(button);
+      }
+      ticks.replaceChildren();
+      for (let i = 0; i <= 3; i++) {
+        const tick = document.createElement('span');
+        tick.textContent = `${Math.round(displayEnd * i / 3)}ms`;
+        ticks.appendChild(tick);
+      }
+      markerSignature = signature;
+    }
+    markers.querySelectorAll('button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.time) === time));
+    });
+    cursor.style.left = `${time / displayEnd * 100}%`;
+    scrub.max = String(displayEnd);
+    scrub.value = String(time);
+    scrub.disabled = keyframes.length === 0;
+    scrub.setAttribute('aria-valuetext', `${Math.round(time)} 毫秒`);
+    const labels = { stopped: '已停止', paused: '已暂停', playing: '播放中', finished: '已结束' };
+    readout.value = `${Math.round(time)} / ${duration}ms · ${labels[status]}`;
+    play.disabled = keyframes.length < 2 || status === 'playing';
+    pause.disabled = status !== 'playing';
+    stop.disabled = keyframes.length === 0;
+    save.disabled = keyframes.length === 0;
+    loop.checked = state.loop;
+    speed.value = String(state.speed);
+    let at = null;
+    try { at = validDraftTime(); } catch { /* 输入过程中允许暂时留空。 */ }
+    const exists = keyframes.some((frame) => frame.time === at);
+    add.textContent = exists ? '更新关键帧' : '添加关键帧';
+    add.disabled = at === null;
+    remove.disabled = !exists;
+  }
+  function action(fn) {
+    if (!timeline) return;
+    try { fn(); }
+    catch (error) { message.textContent = error.message; }
+  }
+  function listen(element, event, fn) {
+    element.addEventListener(event, fn, { signal: listeners.signal });
+  }
+  listen(draftTime, 'input', () => render());
+  listen(add, 'click', () => action(() => {
+    const at = validDraftTime();
+    timeline.addKeyframe(at);
+    message.textContent = `已保存 ${at}ms 的完整姿态。下一帧可继续调整。`;
+    draftTime.value = String(at + 500);
+    render();
+  }));
+  listen(remove, 'click', () => action(() => {
+    const at = validDraftTime();
+    timeline.removeKeyframe(at);
+    message.textContent = `已删除 ${at}ms 关键帧。`;
+  }));
+  listen(markers, 'click', (event) => action(() => {
+    const button = event.target.closest('button[data-time]');
+    if (!button) return;
+    draftTime.value = button.dataset.time;
+    timeline.seek(Number(button.dataset.time));
+    message.textContent = '已预览此帧。调整姿态后点击“更新关键帧”保存修改。';
+  }));
+  listen(scrub, 'input', () => action(() => {
+    timeline.seek(Number(scrub.value));
+    draftTime.value = String(Math.round(timeline.getState().time));
+    render();
+  }));
+  listen(play, 'click', () => action(() => {
+    if (timeline.play()) message.textContent = '帧间线性插值播放；手动调整姿态会暂停。';
+  }));
+  listen(pause, 'click', () => action(() => timeline.pause()));
+  listen(stop, 'click', () => action(() => {
+    timeline.stop();
+    message.textContent = '已回到起点姿态。';
+  }));
+  listen(loop, 'change', () => action(() => timeline.setLoop(loop.checked)));
+  listen(speed, 'change', () => action(() => timeline.setSpeed(Number(speed.value))));
+  listen(save, 'click', () => action(() => {
+    const url = URL.createObjectURL(new Blob([timeline.exportJSON()], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'hexapod-motion.json';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message.textContent = '已导出动作 JSON。刷新页面前请保存动作。';
+  }));
+  listen(load, 'click', () => { if (timeline) file.click(); });
+  listen(file, 'change', async () => {
+    const selected = file.files[0];
+    if (!selected || !timeline) return;
+    timeline.pause();
+    try {
+      const json = await selected.text();
+      if (disposed) return;
+      timeline.importJSON(json);
+      draftTime.value = String(timeline.getState().duration + 500);
+      render();
+      message.textContent = `已载入 ${timeline.getState().keyframes.length} 个关键帧。`;
+    } catch (error) {
+      if (!disposed) message.textContent = `载入失败：${error.message}。原动作已保留。`;
+    } finally { file.value = ''; }
+  });
+  // 后台标签页暂停，避免返回时因大时间增量跳过整段动作。
+  listen(document, 'visibilitychange', () => { if (document.hidden) timeline?.pause(); });
+
+  function fail(text) {
+    panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
+    message.textContent = text;
+  }
+  fail('正在加载机器人…');
+  return {
+    connect(nextTimeline) {
+      timeline = nextTimeline;
+      panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
+      message.textContent = '先调整姿态，再添加关键帧。至少两帧可播放；保存动作可导出 JSON。';
+      render();
+    },
+    render, fail,
+    dispose() {
+      disposed = true;
+      listeners.abort();
+      timeline?.pause();
+      timeline = null;
+    },
+  };
+}
