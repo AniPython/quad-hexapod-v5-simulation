@@ -6,12 +6,15 @@
 }
 
 body {
+  --panel-width: clamp(200px, 27vw, 300px);
   margin: 0;
   overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-width);
 }
 
 #app {
-  width: 100vw;
+  min-width: 0;
   height: 100vh;
 }
 
@@ -23,7 +26,7 @@ canvas {
 /* 提示文字不拦截鼠标或触摸操作。 */
 .scene-hint {
   position: fixed;
-  right: 16px;
+  right: calc(var(--panel-width) + 16px);
   bottom: 16px;
   left: 16px;
   text-align: center;
@@ -32,3 +35,34 @@ canvas {
   pointer-events: none;
   user-select: none;
 }
+
+/* 控制面板占据独立列，拖动滑块不会触发画布的轨道控制。 */
+.servo-panel {
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 0 16px 16px;
+  background: #fff;
+  border-left: 1px solid #dce1e7;
+  overflow-y: auto;
+}
+
+.panel-header { position: sticky; top: 0; z-index: 1; padding: 20px 0 14px; background: #fff; }
+.servo-panel h1 { margin: 0; font-size: 18px; color: #273444; }
+.panel-description { margin: 8px 0 14px; font-size: 12px; color: #7b8794; }
+#reset-servos { width: 100%; padding: 9px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; cursor: pointer; }
+#reset-servos:hover:not(:disabled) { background: #eff6ff; border-color: #2563eb; }
+#reset-servos:disabled { opacity: 0.5; cursor: default; }
+.servo-group { min-width: 0; margin: 0 0 12px; padding: 8px 0 12px; border: 0; border-bottom: 1px solid #e5e9ef; }
+.servo-group legend { padding: 0; font-size: 14px; font-weight: 600; color: #334155; }
+.servo-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 38px; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; }
+.servo-row input { width: 100%; margin: 0; accent-color: #2563eb; cursor: pointer; }
+.servo-row output { text-align: right; color: #2563eb; font-variant-numeric: tabular-nums; }
+#servo-status { min-height: 38px; margin: 16px 0 12px; font-size: 13px; line-height: 1.6; }
+.pose-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pose-buttons button { min-height: 48px; padding: 8px 4px; font: inherit; font-size: 14px; border: 1px solid #d6deea; border-radius: 8px; color: #334155; background: #f8fafc; cursor: pointer; }
+.pose-buttons button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
+.pose-buttons button[aria-pressed="true"], .pose-buttons button[aria-pressed="true"]:hover:not(:disabled) { border-color: #2563eb; background: #2563eb; color: white; }
+.pose-buttons button:disabled { opacity: 0.5; cursor: default; }
+.pose-buttons button:focus-visible, #reset-servos:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.joint-adjustments { margin-top: 24px; border-top: 1px solid #e5e9ef; padding-top: 18px; }
+.joint-adjustments summary { cursor: pointer; font-size: 14px; color: #334155; }

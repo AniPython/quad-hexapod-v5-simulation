@@ -3,10 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>六足机器人仿真 · 基础场景</title>
+    <title>六足机器人 · 一键姿态</title>
   </head>
   <body>
     <main id="app" aria-label="可旋转、缩放和平移的三维场景"></main>
+    <aside class="servo-panel" aria-labelledby="servo-panel-title">
+      <header class="panel-header">
+        <h1 id="servo-panel-title">机器人姿态</h1>
+        <p class="panel-description">选一个姿态，看看机器人如何变化。</p>
+      </header>
+      <section aria-label="一键姿态">
+        <div id="pose-buttons" class="pose-buttons"></div>
+      </section>
+      <p id="servo-status" role="status">正在加载模型…</p>
+      <button id="reset-servos" type="button" disabled>全部恢复 90°</button>
+      <details class="joint-adjustments">
+        <summary>微调关节角度</summary>
+        <p class="panel-description">每个关节可在 0～180° 之间调整。</p>
+        <div id="servo-groups"></div>
+      </details>
+    </aside>
     <aside class="scene-hint">左键拖动旋转 · 滚轮缩放 · 右键拖动平移</aside>
     <script type="module" src="/src/main.js"></script>
   </body>

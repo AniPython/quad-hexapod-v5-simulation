@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bindRobotJoints } from './joints.js';
+import { robotConfig } from './robotConfig.js';
+import { createRobotPivots, createServoController } from './servoController.js';
+import { createServoPanel } from './servoPanel.js';
+import { alignModelWithGround } from './modelPlacement.js';
 import './style.css';
+
+const viewport = document.querySelector('#app');
+const servoPanel = createServoPanel();
 
 // 创建浅灰色场景。
 const scene = new THREE.Scene();
@@ -10,7 +18,7 @@ scene.background = new THREE.Color(0xf0f2f5);
 // 使用透视相机，从斜上方观察原点。
 const camera = new THREE.PerspectiveCamera(
   50,
-  window.innerWidth / window.innerHeight,
+  viewport.clientWidth / viewport.clientHeight,
   0.1,
   1000,
 );
@@ -19,8 +27,8 @@ camera.position.set(8, 6, 8);
 // 开启抗锯齿，并限制像素比，兼顾清晰度和渲染开销。
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-document.querySelector('#app').appendChild(renderer.domElement);
+renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+viewport.appendChild(renderer.domElement);
 
 // 默认支持左键旋转、滚轮缩放、右键平移；阻尼让操作更平滑。
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -47,6 +55,7 @@ const modelRoot = new THREE.Group();
 modelRoot.name = 'HexapodModelRoot';
 scene.add(modelRoot);
 let disposed = false;
+let robotJoints = new Map();
 
 // 释放模型资源，也用于处理热更新后才完成的加载请求。
 function disposeModel(model) {
@@ -89,6 +98,32 @@ loader.load(
     console.table(nodes);
     console.groupEnd();
 
+    // 建立 12 个逻辑舵机与模型零件的绑定，失败时仍保留模型显示。
+    try {
+      robotJoints = bindRobotJoints(model);
+      console.group('SG90 ↔ 模型节点映射（几何推定，尚未校准）');
+      console.table([...robotJoints.values()].map(({ definition, object, assembly, readyForMotion }) => ({
+        ...definition,
+        parentName: object.parent?.name ?? null,
+        casingAttachedTo: assembly.casingAttachedTo.name,
+        shaftAttachedTo: assembly.shaftAttachedTo.name,
+        movingParts: assembly.movingParts.map((part) => part.name).join(', '),
+        readyForMotion,
+      })));
+      console.log('关节绑定与初始姿态：', robotJoints);
+      console.warn('装配方式已记录：上舵机固定身体，下舵机固定下肢，上肢连接两根输出轴。具体节点编号、轴心、轴向、方向和零位仍待确认；运动时需绕输出轴枢轴旋转对应装配体。');
+      console.groupEnd();
+      createRobotPivots(model, robotJoints);
+      const servoController = createServoController(model, robotConfig, {
+        onPoseChange: () => alignModelWithGround(modelRoot),
+      });
+      servoPanel.connect(servoController);
+      console.log('12 舵机控制配置（枢轴由网格估算，尚未实物校准）：', robotConfig);
+    } catch (error) {
+      servoPanel.fail('关节初始化失败，请查看控制台。');
+      console.error('机器人关节绑定失败：', error);
+    }
+
     // 精确计算世界空间包围盒，只平移模型，不进行尺寸归一化。
     const bounds = new THREE.Box3().setFromObject(modelRoot, true);
     if (bounds.isEmpty()) {
@@ -120,16 +155,17 @@ loader.load(
   undefined,
   (error) => {
     if (disposed) return;
+    servoPanel.fail('模型加载失败，暂时无法编辑姿态。');
     console.error('六足机器人模型加载失败，请确认 public/models/hexapod.glb 存在且为有效 GLB 文件。', error);
   },
 );
 
 // 窗口尺寸变化时，同步更新相机投影和渲染画布。
 function resize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = viewport.clientWidth / viewport.clientHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
 }
 window.addEventListener('resize', resize);
 
@@ -143,12 +179,14 @@ renderer.setAnimationLoop(() => {
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
+    servoPanel.dispose();
     window.removeEventListener('resize', resize);
     renderer.setAnimationLoop(null);
     controls.dispose();
     grid.dispose();
     axes.dispose();
     disposeModel(modelRoot);
+    robotJoints.clear();
     renderer.dispose();
     renderer.domElement.remove();
   });

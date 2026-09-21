@@ -1,0 +1,139 @@
+import { robotConfig, servoGroups } from './robotConfig.js';
+import { poses, poseOptions } from './poses.js';
+
+// UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
+export function createServoPanel() {
+  const container = document.querySelector('#servo-groups');
+  const reset = document.querySelector('#reset-servos');
+  const status = document.querySelector('#servo-status');
+  const poseContainer = document.querySelector('#pose-buttons');
+  const poseButtons = new Map();
+  const rows = new Map();
+  let controller = null;
+  poseContainer.replaceChildren();
+  for (const option of poseOptions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.pose = option.id;
+    button.textContent = option.label;
+    button.disabled = true;
+    button.setAttribute('aria-pressed', 'false');
+    poseContainer.appendChild(button);
+    poseButtons.set(option.id, button);
+  }
+  container.replaceChildren();
+  for (const group of servoGroups) {
+    const section = document.createElement('fieldset');
+    section.className = 'servo-group';
+    const legend = document.createElement('legend');
+    legend.textContent = group.label;
+    section.appendChild(legend);
+    for (const [suffix, labelText] of [['U', '上'], ['D', '下']]) {
+      const name = `${group.name}${suffix}`;
+      const config = robotConfig[name];
+      const row = document.createElement('div');
+      row.className = 'servo-row';
+      const label = document.createElement('label');
+      label.htmlFor = `${name.toLowerCase()}-angle`;
+      label.textContent = labelText;
+      const slider = document.createElement('input');
+      slider.id = label.htmlFor;
+      slider.type = 'range';
+      slider.min = String(config.min);
+      slider.max = String(config.max);
+      slider.step = '1';
+      slider.value = String(config.home);
+      slider.disabled = true;
+      slider.dataset.servo = name;
+      slider.setAttribute('aria-label', `${group.label}${labelText} ${name} 角度`);
+      const output = document.createElement('output');
+      output.id = `${name.toLowerCase()}-angle-value`;
+      output.htmlFor = slider.id;
+      output.value = `${config.home}°`;
+      row.append(label, slider, output);
+      section.appendChild(row);
+      rows.set(name, { slider, output });
+    }
+    container.appendChild(section);
+  }
+  reset.disabled = true;
+
+  function showAngle(name, angle) {
+    const { slider, output } = rows.get(name);
+    slider.value = String(angle);
+    output.value = `${angle}°`;
+    slider.setAttribute('aria-valuetext', `${angle} 度`);
+  }
+  function fail(message) {
+    rows.forEach(({ slider }) => { slider.disabled = true; });
+    reset.disabled = true;
+    poseButtons.forEach((button) => { button.disabled = true; });
+    status.textContent = message;
+  }
+  function markPose(activeId = null) {
+    poseButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === activeId)));
+  }
+  function onPose(event) {
+    const button = event.target.closest('button[data-pose]');
+    if (!button || !controller || button.disabled) return;
+    const id = button.dataset.pose;
+    if (!poseButtons.has(id)) return;
+    try {
+      const angles = controller.applyPose(poses[id]);
+      Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
+      markPose(id);
+      status.textContent = `当前姿态：${button.textContent}`;
+    } catch (error) {
+      fail('姿态切换失败，请查看控制台。');
+      console.error(error);
+    }
+  }
+  function onInput(event) {
+    const name = event.target.dataset.servo;
+    if (!rows.has(name) || !controller) return;
+    try {
+      showAngle(name, controller.setServoAngle(name, Number(event.target.value)));
+      markPose();
+      status.textContent = `自定义姿态 · ${name}：${rows.get(name).output.value}`;
+    } catch (error) {
+      fail('关节控制失败，请查看控制台。');
+      console.error(error);
+    }
+  }
+  function onReset() {
+    if (!controller) return;
+    try {
+      Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
+      markPose();
+      status.textContent = '全部 12 个舵机已恢复 90°。';
+    } catch (error) {
+      fail('姿态恢复失败，请查看控制台。');
+      console.error(error);
+    }
+  }
+  container.addEventListener('input', onInput);
+  reset.addEventListener('click', onReset);
+  poseContainer.addEventListener('click', onPose);
+
+  return {
+    connect(nextController) {
+      controller = nextController;
+      Object.entries(controller.getServoAngles()).forEach(([name, angle]) => showAngle(name, angle));
+      rows.forEach(({ slider }) => { slider.disabled = false; });
+      reset.disabled = false;
+      poseButtons.forEach((button) => { button.disabled = false; });
+      markPose();
+      status.textContent = '选择上方姿态即可开始。';
+    },
+    fail,
+    dispose() {
+      container.removeEventListener('input', onInput);
+      reset.removeEventListener('click', onReset);
+      poseContainer.removeEventListener('click', onPose);
+      controller = null;
+      rows.forEach(({ slider }) => { slider.disabled = true; });
+      reset.disabled = true;
+      poseButtons.forEach((button) => { button.disabled = true; });
+    },
+  };
+}
