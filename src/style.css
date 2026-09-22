@@ -122,3 +122,6 @@ canvas {
 #toggle-colliders[aria-pressed="true"] { background: #2563eb; color: white; border-color: #2563eb; }
 #toggle-colliders:disabled { opacity: 0.5; cursor: default; }
 #physics-status { font-size: 12px; color: #64748b; line-height: 1.5; }
+#reset-physics { width: 100%; margin-top: 8px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; cursor: pointer; }
+#reset-physics:disabled { opacity: 0.5; cursor: default; }
+.servo-actual { grid-column: 2 / -1; font-size: 11px; color: #64748b; }

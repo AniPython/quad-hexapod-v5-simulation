@@ -14,7 +14,7 @@ async function setup(scale = 1) {
   const bytes = await readFile(new URL('../public/models/hexapod.glb', import.meta.url));
   const model = (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
   const scene = new Scene();
-  const root = new Group(); root.scale.setScalar(scale); scene.add(root); root.add(model);
+  const root = new Group(); root.scale.setScalar(scale); root.position.y = 0.08; scene.add(root); root.add(model);
   createRobotPivots(model, bindRobotJoints(model));
   const controller = createServoController(model);
   return { scene, root, model, controller, physics: createRobotPhysics(model, scene) };
@@ -24,13 +24,16 @@ test('真实模型创建 13 刚体、25 零件凸包和固定地面；调试数�
   const { physics, scene } = await setup();
   try {
     assert.equal(physics.bindings.length, 13);
-    assert.equal(physics.robotColliderCount, 25);
-    assert.equal(physics.world.colliders.len(), 26);
+    assert.equal(physics.robotColliderCount, 31);
+    assert.equal(physics.feet.size, 6);
+    assert.equal(physics.world.colliders.len(), 32);
     assert.equal(physics.world.bodies.len(), 14);
-    assert.ok(physics.bindings.every(({ body }) => body.isKinematic()));
+    assert.ok(physics.bindings.every(({ body }) => body.isDynamic()));
+    assert.equal(physics.world.impulseJoints.len(), 12);
+    assert.ok([...physics.joints.values()].every(({ joint }) => joint.type() === RAPIER.JointType.Revolute));
     assert.equal(physics.debug.visible, false);
     physics.setDebugVisible(true);
-    assert.equal(physics.debug.children.length, 26);
+    assert.equal(physics.debug.children.length, 32);
     assert.ok(physics.debug.children.every(line => line.geometry.getAttribute('position').count > 0));
     physics.setDebugVisible(false);
     assert.equal(physics.debug.visible, false);
@@ -39,20 +42,23 @@ test('真实模型创建 13 刚体、25 零件凸包和固定地面；调试数�
 });
 
 test('关节组合、位移、转向与缩放后的碰撞形状保持模型世界坐标对齐', async () => {
-  const { physics, root, model, controller } = await setup(1.5);
+  const { physics, model } = await setup(1.5);
+  const controller = physics.controller;
   try {
     for (const pose of [poses.stand, poses.liftLeftFront, poses.lieDown]) {
       controller.applyPose(pose);
-      root.position.set(0.2, 0.05, -0.3); root.rotation.y = 0.8;
+
       physics.update(1000 / 60);
-      for (const { body, node, colliders, meshes } of physics.bindings) {
+      for (const { body, visual: node, colliders, meshes } of physics.bindings) {
         const p = node.getWorldPosition(new Vector3());
         const q = node.getWorldQuaternion(new Quaternion()).normalize();
         assert.ok(p.distanceTo(new Vector3().copy(body.translation())) < 1e-6);
         const rotation = new Quaternion().copy(body.rotation()).normalize();
         assert.ok(q.angleTo(rotation) < 1e-5);
-        assert.ok(colliders.every(collider => collider.shape.vertices.every(Number.isFinite)));
-        colliders.forEach((collider, i) => {
+        assert.ok(colliders.every(collider => collider.shape.type === RAPIER.ShapeType.Ball
+          || collider.shape.vertices.every(Number.isFinite)));
+        meshes.forEach((_, i) => {
+          const collider = colliders[i];
           const bounds = new Box3();
           const vertices = collider.shape.vertices;
           const cq = new Quaternion().copy(collider.rotation()).normalize();
@@ -77,4 +83,82 @@ test('地面是真实 Rapier 碰撞体，动态探针在重力下落后停在地
     for (let i = 0; i < 180; i++) physics.update(1000 / 60);
     assert.ok(Math.abs(body.translation().y - 0.01) < 0.002, `实际高度 ${body.translation().y}`);
   } finally { physics.dispose(); }
+});
+
+
+test('12 电机只设置目标，实际角度通过积分收敛；限位和输入错误不会瞬移刚体', async () => {
+  const { physics } = await setup();
+  try {
+    physics.world.gravity = { x: 0, y: 0, z: 0 };
+    physics.bindings[0].body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    // 悬空隔离地面接触，验证每条轴的电机角度转换而不是接触后的姿态平衡。
+    for (const { body } of physics.bindings) {
+      const p = body.translation(); body.setTranslation({ x: p.x, y: p.y + 0.5, z: p.z }, true);
+    }
+    const c = physics.controller;
+    const targets = Object.fromEntries([...physics.joints.keys()].map((name, i) => [name, i % 2 ? 135 : 120]));
+    const before = c.getActualAngles();
+    c.applyPose(targets);
+    assert.deepEqual(c.getActualAngles(), before);
+    assert.deepEqual(c.getServoAngles(), targets);
+    physics.update(1000 / 120);
+    const first = c.getActualAngles().LFU;
+    assert.ok(Math.abs(first - 90) < 10 && Math.abs(first - 120) > 1, `第一步应逐渐运动，而非瞬间到达：${first}`);
+    for (let i = 0; i < 240; i++) physics.update(1000 / 120);
+    for (const [name, value] of Object.entries(c.getActualAngles())) {
+      assert.ok(Math.abs(value - targets[name]) < 0.1, name + ' 未收敛：' + value);
+    }
+    assert.throws(() => c.applyPose({ ...targets, LFU: '120' }));
+    assert.deepEqual(c.getServoAngles(), targets);
+    assert.throws(() => c.setServoAngle('LFH', 120));
+    assert.equal(c.setServoAngle('LFU', 500), 180);
+    assert.equal(c.setServoAngle('LFD', -100), 0);
+    for (let i = 0; i < 240; i++) physics.update(1000 / 120);
+    const end = c.getActualAngles();
+    assert.ok(Math.abs(end.LFU - 180) < 0.2);
+    assert.ok(Math.abs(end.LFD) < 0.2);
+    physics.reset();
+    for (const angle of Object.values(c.getActualAngles())) assert.ok(Math.abs(angle - 90) < 1e-4);
+    for (const { body } of physics.bindings) assert.ok(new Vector3().copy(body.linvel()).length() < 1e-8);
+  } finally { physics.dispose(); }
+});
+
+test('自由身体受重力和地面约束，12 个铰链锚点持续连接，网格由物理回写', async () => {
+  const { physics } = await setup();
+  try {
+    physics.reset();
+    physics.controller.applyPose(poses.stand);
+    for (let i = 0; i < 600; i++) physics.update(1000 / 120);
+    for (const [name, angle] of Object.entries(physics.controller.getActualAngles())) {
+      assert.ok(Math.abs(angle - poses.stand[name]) < 15, name + ' 承重时未保持站立目标：' + angle);
+    }
+    for (const { joint, parent, child } of physics.joints.values()) {
+      const worldAnchor = (body, local) => new Vector3().copy(local)
+        .applyQuaternion(new Quaternion().copy(body.rotation())).add(new Vector3().copy(body.translation()));
+      assert.ok(worldAnchor(parent, joint.anchor1()).distanceTo(worldAnchor(child, joint.anchor2())) < 0.002);
+    }
+    for (const { visual, body } of physics.bindings) {
+      assert.ok(visual.getWorldPosition(new Vector3()).distanceTo(new Vector3().copy(body.translation())) < 1e-6);
+      assert.ok(Number.isFinite(body.translation().y));
+    }
+  } finally { physics.dispose(); }
+});
+
+test('空闲和静态姿态进入休眠，不再持续抖动漂移；新目标会唤醒关节', async () => {
+  for (const pose of [null, poses.stand, poses.lieDown]) {
+    const { physics } = await setup();
+    try {
+      if (pose) physics.controller.applyPose(pose);
+      for (let i = 0; i < 120; i++) physics.update(1000 / 120);
+      const body = physics.bindings[0].body;
+      const settled = new Vector3().copy(body.translation());
+      assert.ok(physics.bindings.every(binding => binding.body.isSleeping()));
+      for (let i = 0; i < 1200; i++) physics.update(1000 / 120);
+      assert.ok(new Vector3().copy(body.translation()).distanceTo(settled) < 1e-6);
+      assert.ok(physics.bindings.every(binding => new Vector3().copy(binding.body.linvel()).length() === 0));
+      physics.controller.setServoAngle('LFU', 120);
+      physics.update(1000 / 120);
+      assert.ok(physics.bindings.some(binding => !binding.body.isSleeping()));
+    } finally { physics.dispose(); }
+  }
 });

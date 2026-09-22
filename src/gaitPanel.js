@@ -1,4 +1,5 @@
-import { createTripodGait, gaitOptions } from './gaits.js';
+import { gaitOptions } from './gaits.js';
+import { createPhysicalTripodGait } from './physicalTripod.js';
 
 export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = () => {} } = {}) {
   const container = document.querySelector('#gait-buttons');
@@ -72,7 +73,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       }
       // 第一次打开步态时备份原动作，切换四种步态不会覆盖这份备份。
       if (!backup) backup = { json: timeline.exportJSON(), state: timeline.getState(), angles: controller.getServoAngles() };
-      timeline.replaceAction(createTripodGait(button.dataset.gait));
+      timeline.replaceAction(createPhysicalTripodGait(button.dataset.gait));
       timeline.setLoop(true);
       timeline.play();
       restore.disabled = false;

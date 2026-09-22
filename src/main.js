@@ -3,13 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bindRobotJoints } from './joints.js';
 import { robotConfig } from './robotConfig.js';
-import { createRobotPivots, createServoController } from './servoController.js';
+import { createRobotPivots } from './servoController.js';
 import { createServoPanel } from './servoPanel.js';
-import { alignModelWithGround } from './modelPlacement.js';
 import { createTimeline } from './timeline.js';
 import { createTimelinePanel } from './timelinePanel.js';
 import { createGaitPanel } from './gaitPanel.js';
-import { createLocomotion } from './locomotion.js';
 import { createOscillator } from './oscillator.js';
 import { createOscillatorPanel } from './oscillatorPanel.js';
 import './style.css';
@@ -20,6 +18,14 @@ let oscillator = null;
 let physics = null;
 const collisionButton = document.querySelector('#toggle-colliders');
 const physicsStatus = document.querySelector('#physics-status');
+const resetPhysicsButton = document.querySelector('#reset-physics');
+function resetPhysics() {
+  if (!physics) return;
+  pausePlayers();
+  physics.reset();
+  servoPanel.syncAngles(physics.controller.getServoAngles(), '机器人位置已复位，目标角度 90°');
+}
+resetPhysicsButton.addEventListener('click', resetPhysics);
 function toggleColliders() {
   if (!physics) return;
   const visible = !physics.debug.visible;
@@ -79,12 +85,12 @@ scene.add(ambientLight, directionalLight);
 // 使用外层分组调整位置，保留 GLB 内所有节点的原始变换和比例。
 const modelRoot = new THREE.Group();
 modelRoot.name = 'HexapodModelRoot';
-// 单独的外层分组负责步态位移/转向，内部仍按既有方式居中和贴地。
+// 外层只负责初始化居中；运行期间身体位移、转向和高度全部由物理求解。
 const locomotionRoot = new THREE.Group();
 locomotionRoot.name = 'LocomotionRoot';
 scene.add(locomotionRoot);
 locomotionRoot.add(modelRoot);
-const updateLocomotion = createLocomotion(locomotionRoot, camera, controls);
+let jointsReady = false;
 let disposed = false;
 let robotJoints = new Map();
 
@@ -145,33 +151,7 @@ loader.load(
       console.warn('装配方式已记录：上舵机固定身体，下舵机固定下肢，上肢连接两根输出轴。具体节点编号、轴心、轴向、方向和零位仍待确认；运动时需绕输出轴枢轴旋转对应装配体。');
       console.groupEnd();
       createRobotPivots(model, robotJoints);
-      const servoController = createServoController(model, robotConfig, {
-        onPoseChange: () => alignModelWithGround(modelRoot),
-      });
-      servoPanel.connect(servoController);
-      timeline = createTimeline(servoController, {
-        onBeforeApply: () => { oscillator?.pause(); gaitPanel.setMode('keyframes'); },
-        onPose: (angles) => servoPanel.syncAngles(angles),
-        onRootMotion: updateLocomotion,
-        onChange: (state) => { timelinePanel.render(state); gaitPanel.render(state); },
-      });
-      timelinePanel.connect(timeline);
-      oscillator = createOscillator(servoController, {
-        onBeforeApply: () => {
-          timeline.pause();
-          gaitPanel.setMode('oscillator');
-          // 四个数组只定义舵机角度，不推算身体位移；振荡器以原点姿态预览。
-          updateLocomotion({ distance: 0, turn: 0 });
-        },
-        onPose: (angles) => servoPanel.syncAngles(angles, '振荡器姿态预览'),
-        onChange: (state, reason) => {
-          oscillatorPanel.render(state, reason);
-          gaitPanel.renderOscillator(state);
-        },
-      });
-      oscillatorPanel.connect(oscillator);
-      gaitPanel.renderOscillator(oscillator.getState());
-      gaitPanel.connect(timeline, servoController, (angles) => servoPanel.syncAngles(angles));
+      jointsReady = true;
       console.log('12 舵机控制配置（枢轴由网格估算，尚未实物校准）：', robotConfig);
     } catch (error) {
       servoPanel.fail('关节初始化失败，请查看控制台。');
@@ -208,18 +188,51 @@ loader.load(
     controls.minDistance = radius * 0.1;
     controls.maxDistance = Math.max(distance * 10, radius * 20);
     controls.update();
-    // WASM 异步加载，失败不影响原有姿态编辑器；热更新后不创建过期物理世界。
+    // 等待 WASM 和物理关节就绪后才启用控件，避免输入绕过物理电机。
     void (async () => {
       try {
         const { initPhysics, createRobotPhysics } = await import('./physics.js');
         await initPhysics();
         if (disposed) return;
+        if (!jointsReady) throw new Error('模型关节绑定未就绪');
         physics = createRobotPhysics(model, scene);
+        const servoController = physics.controller;
+        servoPanel.connect(servoController);
+        timeline = createTimeline(servoController, {
+          onBeforeApply: () => { oscillator?.pause(); gaitPanel.setMode('keyframes'); },
+          onPose: (angles) => servoPanel.syncAngles(angles),
+          // 身体位移由接触力求解；旧 JSON 的 rootMotion 仅保留，不再强制移动模型。
+          onChange: (state) => { timelinePanel.render(state); gaitPanel.render(state); },
+        });
+        timelinePanel.connect(timeline);
+        oscillator = createOscillator(servoController, {
+          onBeforeApply: () => {
+            timeline.pause();
+            gaitPanel.setMode('oscillator');
+
+          },
+          onPose: (angles) => servoPanel.syncAngles(angles, '振荡器电机目标'),
+          onChange: (state, reason) => {
+            oscillatorPanel.render(state, reason);
+            gaitPanel.renderOscillator(state);
+          },
+        });
+        oscillatorPanel.connect(oscillator);
+        gaitPanel.renderOscillator(oscillator.getState());
+        gaitPanel.connect(timeline, servoController, (angles) => servoPanel.syncAngles(angles));
+
+        resetPhysicsButton.disabled = false;
         collisionButton.disabled = false;
-        physicsStatus.textContent = `${physics.bindings.length} 个刚体 · ${physics.robotColliderCount} 个机器人碰撞体 + 地面；随姿态同步，未启用重力驱动。`;
+        physicsStatus.textContent = `${physics.bindings.length} 个刚体 · ${physics.robotColliderCount} 个机器人碰撞体 · 12 个旋转关节；电机驱动，重力与地面接触已启用。`;
       } catch (error) {
         if (disposed) return;
-        physicsStatus.textContent = '物理模型加载失败，姿态编辑仍可使用。';
+        physicsStatus.textContent = '物理关节初始化失败，请刷新重试。';
+        physics?.dispose();
+        physics = null;
+        servoPanel.fail('物理关节未就绪，暂不可控制。');
+        timelinePanel.fail('物理关节未就绪，暂不可播放。');
+        oscillatorPanel.fail();
+        gaitPanel.fail();
         console.error('Rapier 初始化失败：', error);
       }
     })();
@@ -247,12 +260,33 @@ window.addEventListener('resize', resize);
 
 // 每帧更新控制器，以便阻尼持续生效。
 let previousTime = null;
+let previousBodyPosition = null;
+let lastActualUpdate = 0;
+let lastPhysicsUpdate = 0;
 renderer.setAnimationLoop((now) => {
   const deltaMs = previousTime === null ? 0 : now - previousTime;
   previousTime = now;
-  timeline?.tick(deltaMs);
-  oscillator?.tick(deltaMs);
-  physics?.update(deltaMs);
+  physics?.update(deltaMs, stepMs => {
+    timeline?.tick(stepMs);
+    oscillator?.tick(stepMs);
+  });
+  if (physics) {
+    const p = physics.bindings[0].body.translation();
+    if (previousBodyPosition) {
+      const delta = new THREE.Vector3(p.x - previousBodyPosition.x, 0, p.z - previousBodyPosition.z);
+      camera.position.add(delta); controls.target.add(delta);
+    }
+    previousBodyPosition = { ...p };
+    if (now - lastActualUpdate > 100) {
+      servoPanel.syncActualAngles(physics.controller.getActualAngles());
+      lastActualUpdate = now;
+    }
+    if (now - lastPhysicsUpdate > 500) {
+      const center = physics.getCenterOfMass();
+      physicsStatus.textContent = `12 个 SG90 物理关节 · ${Math.round(physics.getTotalMass() * 1000)}g · 重心高度 ${(center.y * 1000).toFixed(0)}mm · 脚底接触 ${physics.getFootContacts().length}/6`;
+      lastPhysicsUpdate = now;
+    }
+  }
   controls.update();
   renderer.render(scene, camera);
 });
@@ -262,6 +296,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
     collisionButton.removeEventListener('click', toggleColliders);
+    resetPhysicsButton.removeEventListener('click', resetPhysics);
     physics?.dispose();
     physics = null;
     timelinePanel.dispose();

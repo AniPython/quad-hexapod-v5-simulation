@@ -51,9 +51,14 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       output.id = `${name.toLowerCase()}-angle-value`;
       output.htmlFor = slider.id;
       output.value = `${config.home}°`;
-      row.append(label, slider, output);
+      output.title = '电机目标角度';
+      const actual = document.createElement('span');
+      actual.className = 'servo-actual';
+      actual.id = `${name.toLowerCase()}-actual`;
+      actual.textContent = '实际：—';
+      row.append(label, slider, output, actual);
       section.appendChild(row);
-      rows.set(name, { slider, output });
+      rows.set(name, { slider, output, actual });
     }
     container.appendChild(section);
   }
@@ -85,7 +90,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       const angles = controller.applyPose(poses[id]);
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose(id);
-      status.textContent = `当前姿态：${button.textContent}`;
+      status.textContent = `目标姿态：${button.textContent}`;
     } catch (error) {
       fail('姿态切换失败，请查看控制台。');
       console.error(error);
@@ -110,7 +115,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       onBeforeEdit();
       Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
       markPose();
-      status.textContent = '全部 12 个舵机已恢复 90°。';
+      status.textContent = '全部 12 个电机目标已设为 90°。';
     } catch (error) {
       fail('姿态恢复失败，请查看控制台。');
       console.error(error);
@@ -130,12 +135,18 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       markPose();
       status.textContent = '选择上方姿态即可开始。';
     },
-    syncAngles(angles, label = '时间轴姿态预览') {
+    syncAngles(angles, label = '时间轴电机目标') {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose();
       status.textContent = label;
     },
     fail,
+    syncActualAngles(angles) {
+      for (const [name, angle] of Object.entries(angles)) {
+        const row = rows.get(name);
+        if (row) row.actual.textContent = `实际：${angle.toFixed(1)}°`;
+      }
+    },
     dispose() {
       container.removeEventListener('input', onInput);
       reset.removeEventListener('click', onReset);
