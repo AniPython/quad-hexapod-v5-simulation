@@ -74,6 +74,25 @@ canvas {
 .pose-buttons button:focus-visible, #reset-servos:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
 .joint-adjustments { margin-top: 24px; border-top: 1px solid #e5e9ef; padding-top: 18px; }
 .joint-adjustments summary { cursor: pointer; font-size: 14px; color: #334155; }
+.gait-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e9ef; }
+.gait-section h2 { margin: 0 0 12px; font-size: 15px; color: #334155; }
+#gait-status { margin: 10px 0; font-size: 12px; line-height: 1.5; }
+#restore-motion { width: 100%; padding: 7px; border: 1px solid #cbd5e1; border-radius: 5px; background: #f8fafc; color: #334155; cursor: pointer; }
+#restore-motion:disabled { opacity: 0.45; cursor: default; }
+.gait-mode-label { display: block; margin: 0 0 5px; font-size: 12px; }
+#gait-mode { width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #334155; }
+.oscillator-hint, #oscillator-message { font-size: 12px; line-height: 1.6; }
+#oscillator-order { display: block; overflow-wrap: anywhere; margin-top: 4px; }
+.oscillator-transport, .oscillator-files { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+#oscillator-panel button, #oscillator-panel select { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; color: #334155; background: #f8fafc; cursor: pointer; font: inherit; font-size: 12px; }
+#oscillator-panel button:disabled { opacity: 0.45; cursor: default; }
+#oscillator-panel button:hover:not(:disabled) { border-color: #2563eb; }
+#oscillator-status { display: block; margin: 10px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.oscillator-editor summary { cursor: pointer; font-size: 13px; margin: 12px 0; }
+.oscillator-editor label { display: block; margin: 10px 0 4px; font-size: 12px; }
+.oscillator-editor textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 58px; border: 1px solid #cbd5e1; border-radius: 5px; padding: 7px; color: #334155; background: #f8fafc; font: 12px/1.6 monospace; }
+#oscillator-panel #oscillator-apply { width: 100%; margin: 10px 0; background: #2563eb; border-color: #2563eb; color: #fff; }
+#oscillator-panel :focus-visible, #gait-mode:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 
 /* 时间轴占据画布下方，右侧姿态面板继续独立滚动。 */
 #timeline-panel { grid-column: 1; grid-row: 2; box-sizing: border-box; height: 230px; max-height: 45vh; min-width: 0; padding: 14px 20px; overflow: auto; border-top: 1px solid #dce1e7; background: #fff; font-size: 12px; }

@@ -1,0 +1,121 @@
+import { robotConfig } from './robotConfig.js';
+import { oscillatorGaits, oscillatorServoOrder } from './oscillatorGaits.js';
+import { angleSpace, legacyOscillatorsToLogical } from './angleConvention.js';
+
+const fields = ['period', 'amplitude', 'offset', 'phase'];
+
+export function validateOscillatorParameters(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('振荡器参数必须是包含四个数组的对象');
+  const result = {};
+  for (const field of fields) {
+    if (!Array.isArray(input[field]) || input[field].length !== 12) {
+      throw new Error(`${field} 必须是 12 位数组`);
+    }
+    result[field] = Array.from(input[field], (value, index) => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        throw new Error(`${field}[${index}]（${oscillatorServoOrder[index]}）必须是有限数字`);
+      }
+      return value;
+    });
+  }
+  oscillatorServoOrder.forEach((name, i) => {
+    if (result.period[i] <= 0) throw new Error(`period[${i}]（${name}）必须大于 0ms`);
+    const center = 90 + result.offset[i];
+    const amplitude = Math.abs(result.amplitude[i]);
+    // 拒绝会越界的整组参数，避免削顶把正弦波悄悄改变为其他波形。
+    if (center - amplitude < robotConfig[name].min || center + amplitude > robotConfig[name].max) {
+      throw new Error(`${name} 的 90 + offset ± |amplitude| 必须在 ${robotConfig[name].min}～${robotConfig[name].max}° 内`);
+    }
+  });
+  return result;
+}
+
+function evaluate(parameters, time) {
+  if (typeof time !== 'number' || !Number.isFinite(time) || time < 0) throw new Error('振荡器时间必须是非负有限毫秒数');
+  return Object.fromEntries(oscillatorServoOrder.map((name, i) => {
+    // 所有舵机共用绝对播放时间，各自取模，不能用某一个周期重置公共时钟。
+    const cycle = (time % parameters.period[i]) / parameters.period[i];
+    const phase = (parameters.phase[i] % 360) * Math.PI / 180;
+    const angle = 90 + parameters.offset[i] + parameters.amplitude[i] * Math.sin(2 * Math.PI * cycle + phase);
+    // 波形范围已校验，此处仅消除浮点舍入导致的极小越界。
+    return [name, Math.max(robotConfig[name].min, Math.min(robotConfig[name].max, angle))];
+  }));
+}
+
+export function sampleOscillators(parameters, time) {
+  return evaluate(validateOscillatorParameters(parameters), time);
+}
+
+// 独立于 UI、关键帧和 Three.js 的振荡器播放器，不创建自己的计时器。
+export function createOscillator(controller, {
+  onBeforeApply = () => {}, onPose = () => {}, onChange = () => {},
+} = {}) {
+  let parameters = validateOscillatorParameters(oscillatorGaits.forward);
+  let preset = 'forward';
+  let time = 0;
+  let speed = 1;
+  let status = 'stopped';
+  function getState() {
+    return { time, speed, status, preset, parameters: Object.fromEntries(fields.map((field) => [field, [...parameters[field]]])) };
+  }
+  function emit(reason) { onChange(getState(), reason); }
+  function apply() {
+    onBeforeApply();
+    onPose(controller.applyPose(evaluate(parameters, time)));
+  }
+  function setParameters(input, presetId = null) {
+    const validated = validateOscillatorParameters(input);
+    // 校验成功后整体替换；不让错误参数改变正在播放的旧动作。
+    parameters = validated;
+    preset = presetId;
+    time = 0;
+    status = 'stopped';
+    apply();
+    emit('parameters');
+  }
+  function play() {
+    if (status === 'playing') return;
+    status = 'playing';
+    apply();
+    emit('play');
+  }
+  function pause() {
+    if (status !== 'playing') return;
+    status = 'paused';
+    emit('pause');
+  }
+  function stop() {
+    status = 'stopped';
+    time = 0;
+    apply();
+    emit('stop');
+  }
+  function setSpeed(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0.25 || value > 4) {
+      throw new Error('播放速度需在 0.25～4 倍之间');
+    }
+    speed = value;
+    emit('settings');
+  }
+  function tick(deltaMs) {
+    if (typeof deltaMs !== 'number' || !Number.isFinite(deltaMs) || deltaMs < 0) throw new Error('播放时间增量必须是非负有限毫秒数');
+    if (status !== 'playing' || deltaMs === 0) return;
+    const next = time + deltaMs * speed;
+    if (!Number.isFinite(next)) throw new Error('振荡器播放时间超出有效范围');
+    time = next;
+    apply();
+    emit('tick');
+  }
+  function exportJSON() { return JSON.stringify({ version: 2, angleSpace, ...getState().parameters }, null, 2); }
+  function importJSON(json) {
+    const data = JSON.parse(json);
+    const validated = validateOscillatorParameters(data);
+    if (!Object.hasOwn(data, 'version') && !Object.hasOwn(data, 'angleSpace')) {
+      setParameters(legacyOscillatorsToLogical(validated, oscillatorServoOrder));
+    } else {
+      if (data.version !== 2 || data.angleSpace !== angleSpace) throw new Error('振荡器文件版本或角度约定无效');
+      setParameters(validated);
+    }
+  }
+  return { getState, setParameters, play, pause, stop, setSpeed, tick, exportJSON, importJSON };
+}

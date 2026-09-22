@@ -1,4 +1,5 @@
 import { robotConfig } from './robotConfig.js';
+import { angleSpace, legacyPoseToLogical } from './angleConvention.js';
 
 // 时间单位为毫秒，角度单位为 degree。此模块不依赖 DOM 或 Three.js。
 export function validateKeyframes(input, config = robotConfig) {
@@ -44,21 +45,32 @@ export function sampleKeyframes(frames, time) {
   ]));
 }
 
-export function createTimeline(controller, { onChange = () => {}, onPose = () => {} } = {}) {
+export function createTimeline(controller, { onChange = () => {}, onPose = () => {}, onRootMotion = () => {}, onBeforeApply = () => {} } = {}) {
   let keyframes = [];
   let time = 0;
   let status = 'stopped';
   let loop = false;
   let speed = 1;
+  let rootMotion = null;
+  let cycles = 0;
   const duration = () => keyframes.at(-1)?.time ?? 0;
 
   function getState() {
-    return { time, duration: duration(), status, loop, speed,
+    return { time, duration: duration(), status, loop, speed, cycles, rootMotion: rootMotion ? { ...rootMotion } : null,
       keyframes: keyframes.map((frame) => ({ time: frame.time, servos: { ...frame.servos } })),
     };
   }
   function emit(reason) { onChange(getState(), reason); }
   function applyCurrentPose() {
+    onBeforeApply();
+    // 身体运动和关节采样使用同一个时间基准，暂停、倍速、拖动和重播保持一致。
+    const progress = duration() > 0 ? cycles + time / duration() : 0;
+    onRootMotion({
+      distance: rootMotion ? rootMotion.distancePerCycle * progress : 0,
+      turn: rootMotion ? rootMotion.turnPerCycle * progress : 0,
+      ...(rootMotion && Object.hasOwn(rootMotion, 'lateralPerCycle')
+        ? { lateral: rootMotion.lateralPerCycle * progress } : {}),
+    });
     const servos = sampleKeyframes(keyframes, time);
     if (servos) onPose(controller.applyPose(servos));
   }
@@ -72,6 +84,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     // 深拷贝快照；之后拖动滑块不会改变已经记录的关键帧。
     keyframes = [...keyframes.filter((item) => item.time !== at), frame].sort((a, b) => a.time - b.time);
     time = at;
+    cycles = 0;
     status = 'paused';
     applyCurrentPose();
     emit('frames');
@@ -79,22 +92,35 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
   function removeKeyframe(at) {
     keyframes = keyframes.filter((frame) => frame.time !== at);
     time = Math.min(time, duration());
+    cycles = 0;
     status = keyframes.length ? 'paused' : 'stopped';
     applyCurrentPose();
     emit('frames');
   }
-  function replaceKeyframes(frames) {
+  function replaceAction({ keyframes: frames, rootMotion: movement = null }) {
     const validated = validateKeyframes(frames);
+    if (movement !== null && (!movement || typeof movement !== 'object'
+      || typeof movement.distancePerCycle !== 'number' || !Number.isFinite(movement.distancePerCycle)
+      || typeof movement.turnPerCycle !== 'number' || !Number.isFinite(movement.turnPerCycle)
+      || (Object.hasOwn(movement, 'lateralPerCycle')
+        && (typeof movement.lateralPerCycle !== 'number' || !Number.isFinite(movement.lateralPerCycle))))) {
+      throw new Error('身体运动参数必须是有限数字');
+    }
     // 全部校验通过后才替换，载入坏文件不会丢失已有动作。
     keyframes = validated;
+    rootMotion = movement ? { distancePerCycle: movement.distancePerCycle, turnPerCycle: movement.turnPerCycle,
+      ...(Object.hasOwn(movement, 'lateralPerCycle') ? { lateralPerCycle: movement.lateralPerCycle } : {}) } : null;
     time = 0;
+    cycles = 0;
     status = 'stopped';
     applyCurrentPose();
     emit('frames');
   }
+  function replaceKeyframes(frames) { replaceAction({ keyframes: frames }); }
   function seek(at) {
     if (typeof at !== 'number' || !Number.isFinite(at)) throw new Error('预览时间必须是有限数字');
     time = Math.max(0, Math.min(at, duration()));
+    cycles = 0;
     status = keyframes.length ? 'paused' : 'stopped';
     applyCurrentPose();
     emit('seek');
@@ -102,7 +128,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
   function play() {
     if (keyframes.length < 2 || duration() === 0) return false;
     if (status === 'playing') return true;
-    if (time >= duration()) time = 0;
+    if (time >= duration()) { time = 0; cycles = 0; }
     status = 'playing';
     applyCurrentPose();
     emit('play');
@@ -111,6 +137,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
   function stop() {
     status = 'stopped';
     time = 0;
+    cycles = 0;
     applyCurrentPose();
     emit('stop');
   }
@@ -132,7 +159,10 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     }
     if (status !== 'playing' || deltaMs === 0) return;
     const next = time + deltaMs * speed;
-    if (loop) time = next % duration();
+    if (loop) {
+      cycles += Math.floor(next / duration());
+      time = next % duration();
+    }
     else {
       time = Math.min(next, duration());
       if (time === duration()) status = 'finished';
@@ -141,12 +171,20 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ version: 1, keyframes: getState().keyframes }, null, 2);
+    return JSON.stringify({ version: 2, angleSpace, keyframes: getState().keyframes,
+      ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
+    }, null, 2);
   }
   function importJSON(json) {
     const data = JSON.parse(json);
-    if (!data || data.version !== 1) throw new Error('动作文件版本无效，需要 version: 1');
-    replaceKeyframes(data.keyframes);
+    if (!data || ![1, 2].includes(data.version)
+      || (data.version === 2 && data.angleSpace !== angleSpace)
+      || (data.version === 1 && Object.hasOwn(data, 'angleSpace'))) throw new Error('动作文件版本或角度约定无效');
+    // 先校验旧数据再迁移，避免字符串等非法角度被隐式转换为数字。
+    const frames = validateKeyframes(data.keyframes);
+    replaceAction({ keyframes: data.version === 1
+      ? frames.map(frame => ({ ...frame, servos: legacyPoseToLogical(frame.servos) })) : frames,
+    rootMotion: data.rootMotion ?? null });
   }
-  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
 }

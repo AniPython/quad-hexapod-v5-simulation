@@ -48,7 +48,8 @@ export function createRobotPivots(model, bindings) {
   return new Map([...plans].map(([name, { pivot }]) => [name, pivot]));
 }
 
-// 独立于 UI 的角度控制层，输入与返回值均为真实舵机角度（degree）。
+// 独立于 UI 的角度控制层，输入与返回值均为逻辑关节角度（degree）。
+// 安装镜像在 robotConfig.direction 中统一处理，UI 无需翻转左右侧。
 export function createServoController(model, config = robotConfig, { onPoseChange = () => {} } = {}) {
   const states = new Map();
   let applyingPose = true;

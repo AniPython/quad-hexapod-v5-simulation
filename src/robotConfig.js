@@ -37,7 +37,7 @@ export const robotConfig = Object.freeze(Object.fromEntries(jointDefinitions.map
     parentJoint: joint.name.endsWith('D') ? `${joint.name.slice(0, 2)}U` : null,
     pivotPosition: Object.freeze(position),
     pivotAxis: Object.freeze(axis),
-    // 轴向由外壳指向输出端；下关节是外壳相对输出轴运动，故取反。
-    direction: joint.name.endsWith('D') ? -1 : 1,
+    // 轴向由外壳指向输出端，下关节外壳运动取反；再反转左侧，统一用户操作方向。
+    direction: (joint.name.endsWith('D') ? -1 : 1) * (joint.name.startsWith('L') ? -1 : 1),
   })];
 })));

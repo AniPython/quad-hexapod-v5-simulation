@@ -46,6 +46,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       slider.disabled = true;
       slider.dataset.servo = name;
       slider.setAttribute('aria-label', `${group.label}${labelText} ${name} 角度`);
+      slider.title = suffix === 'U' ? '减小：向后摆；增大：向前摆' : '减小：向下压；增大：向上抬';
       const output = document.createElement('output');
       output.id = `${name.toLowerCase()}-angle-value`;
       output.htmlFor = slider.id;
@@ -129,10 +130,10 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       markPose();
       status.textContent = '选择上方姿态即可开始。';
     },
-    syncAngles(angles) {
+    syncAngles(angles, label = '时间轴姿态预览') {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose();
-      status.textContent = '时间轴姿态预览';
+      status.textContent = label;
     },
     fail,
     dispose() {

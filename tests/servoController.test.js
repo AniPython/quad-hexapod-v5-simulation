@@ -29,16 +29,16 @@ test('真实模型：90 度保留装配姿态，LFU 仅带动左前腿三件零�
   assert.deepEqual(pivot.children.map((node) => node.name), ['上肢_A00', 'LFD_Pivot']);
 
   setServoAngle('LFU', 180);
-  assert.ok(Math.abs(pivot.rotation.z - Math.PI / 2) < 1e-10);
+  assert.ok(Math.abs(pivot.rotation.z + Math.PI / 2) < 1e-10);
   model.updateMatrixWorld(true);
   for (const [mesh, matrix] of meshes) {
     if (bindings.get('LFU').assembly.movingParts.includes(mesh)) assert.ok(!mesh.matrixWorld.equals(matrix));
     else matrixNear(mesh.matrixWorld, matrix);
   }
   setServoAngle('LFU', 0);
-  assert.ok(Math.abs(pivot.rotation.z + Math.PI / 2) < 1e-10);
+  assert.ok(Math.abs(pivot.rotation.z - Math.PI / 2) < 1e-10);
   for (let i = 0; i < 100; i++) setServoAngle('LFU', 135);
-  assert.ok(Math.abs(pivot.rotation.z - Math.PI / 4) < 1e-10);
+  assert.ok(Math.abs(pivot.rotation.z + Math.PI / 4) < 1e-10);
   setServoAngle('LFU', 90);
   model.updateMatrixWorld(true);
   meshes.forEach(([mesh, matrix]) => matrixNear(mesh.matrixWorld, matrix));

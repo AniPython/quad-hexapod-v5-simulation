@@ -8,12 +8,23 @@ import { createServoPanel } from './servoPanel.js';
 import { alignModelWithGround } from './modelPlacement.js';
 import { createTimeline } from './timeline.js';
 import { createTimelinePanel } from './timelinePanel.js';
+import { createGaitPanel } from './gaitPanel.js';
+import { createLocomotion } from './locomotion.js';
+import { createOscillator } from './oscillator.js';
+import { createOscillatorPanel } from './oscillatorPanel.js';
 import './style.css';
 
 const viewport = document.querySelector('#app');
 let timeline = null;
+let oscillator = null;
 const timelinePanel = createTimelinePanel();
-const servoPanel = createServoPanel({ onBeforeEdit: () => timeline?.pause() });
+const oscillatorPanel = createOscillatorPanel();
+function pausePlayers() { timeline?.pause(); oscillator?.pause(); }
+const gaitPanel = createGaitPanel({
+  onOscillatorPreset: (id) => oscillatorPanel.startPreset(id),
+  onModeChange: pausePlayers,
+});
+const servoPanel = createServoPanel({ onBeforeEdit: pausePlayers });
 
 // 创建浅灰色场景。
 const scene = new THREE.Scene();
@@ -44,7 +55,7 @@ controls.maxDistance = 100;
 controls.update();
 
 // 网格位于 XZ 平面；红、绿、蓝坐标轴分别代表 X、Y、Z。
-const grid = new THREE.GridHelper(20, 20, 0xa6adb7, 0xd1d6de);
+const grid = new THREE.GridHelper(2, 20, 0xa6adb7, 0xd1d6de);
 const axes = new THREE.AxesHelper(3);
 scene.add(grid, axes);
 
@@ -57,7 +68,12 @@ scene.add(ambientLight, directionalLight);
 // 使用外层分组调整位置，保留 GLB 内所有节点的原始变换和比例。
 const modelRoot = new THREE.Group();
 modelRoot.name = 'HexapodModelRoot';
-scene.add(modelRoot);
+// 单独的外层分组负责步态位移/转向，内部仍按既有方式居中和贴地。
+const locomotionRoot = new THREE.Group();
+locomotionRoot.name = 'LocomotionRoot';
+scene.add(locomotionRoot);
+locomotionRoot.add(modelRoot);
+const updateLocomotion = createLocomotion(locomotionRoot, camera, controls);
 let disposed = false;
 let robotJoints = new Map();
 
@@ -123,14 +139,34 @@ loader.load(
       });
       servoPanel.connect(servoController);
       timeline = createTimeline(servoController, {
+        onBeforeApply: () => { oscillator?.pause(); gaitPanel.setMode('keyframes'); },
         onPose: (angles) => servoPanel.syncAngles(angles),
-        onChange: (state) => timelinePanel.render(state),
+        onRootMotion: updateLocomotion,
+        onChange: (state) => { timelinePanel.render(state); gaitPanel.render(state); },
       });
       timelinePanel.connect(timeline);
+      oscillator = createOscillator(servoController, {
+        onBeforeApply: () => {
+          timeline.pause();
+          gaitPanel.setMode('oscillator');
+          // 四个数组只定义舵机角度，不推算身体位移；振荡器以原点姿态预览。
+          updateLocomotion({ distance: 0, turn: 0 });
+        },
+        onPose: (angles) => servoPanel.syncAngles(angles, '振荡器姿态预览'),
+        onChange: (state, reason) => {
+          oscillatorPanel.render(state, reason);
+          gaitPanel.renderOscillator(state);
+        },
+      });
+      oscillatorPanel.connect(oscillator);
+      gaitPanel.renderOscillator(oscillator.getState());
+      gaitPanel.connect(timeline, servoController, (angles) => servoPanel.syncAngles(angles));
       console.log('12 舵机控制配置（枢轴由网格估算，尚未实物校准）：', robotConfig);
     } catch (error) {
       servoPanel.fail('关节初始化失败，请查看控制台。');
       timelinePanel.fail('关节初始化失败，时间轴暂不可用。');
+      gaitPanel.fail();
+      oscillatorPanel.fail();
       console.error('机器人关节绑定失败：', error);
     }
 
@@ -167,6 +203,8 @@ loader.load(
     if (disposed) return;
     servoPanel.fail('模型加载失败，暂时无法编辑姿态。');
     timelinePanel.fail('模型加载失败，时间轴暂不可用。');
+    gaitPanel.fail();
+    oscillatorPanel.fail();
     console.error('六足机器人模型加载失败，请确认 public/models/hexapod.glb 存在且为有效 GLB 文件。', error);
   },
 );
@@ -186,6 +224,7 @@ renderer.setAnimationLoop((now) => {
   const deltaMs = previousTime === null ? 0 : now - previousTime;
   previousTime = now;
   timeline?.tick(deltaMs);
+  oscillator?.tick(deltaMs);
   controls.update();
   renderer.render(scene, camera);
 });
@@ -195,7 +234,10 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
     timelinePanel.dispose();
+    oscillatorPanel.dispose();
+    gaitPanel.dispose();
     timeline = null;
+    oscillator = null;
     servoPanel.dispose();
     window.removeEventListener('resize', resize);
     renderer.setAnimationLoop(null);

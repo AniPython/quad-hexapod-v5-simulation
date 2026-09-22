@@ -12,16 +12,61 @@
     <aside class="servo-panel" aria-labelledby="servo-panel-title">
       <header class="panel-header">
         <h1 id="servo-panel-title">机器人姿态</h1>
-        <p class="panel-description">选一个姿态，看看机器人如何变化。</p>
+        <p class="panel-description">角度增大：向前摆 / 向上抬<br />角度减小：向后摆 / 向下压</p>
       </header>
       <section aria-label="一键姿态">
         <div id="pose-buttons" class="pose-buttons"></div>
       </section>
       <p id="servo-status" role="status">正在加载模型…</p>
       <button id="reset-servos" type="button" disabled>全部恢复 90°</button>
+      <section class="gait-section" aria-labelledby="gait-title">
+        <h2 id="gait-title">步态动作</h2>
+        <label class="gait-mode-label" for="gait-mode">步态模式</label>
+        <select id="gait-mode" disabled>
+          <option value="keyframes">关键帧三角步态</option>
+          <option value="oscillator">正弦振荡器</option>
+        </select>
+        <div id="gait-buttons" class="pose-buttons"></div>
+        <p id="gait-status" role="status">机器人加载后可使用步态。</p>
+        <button id="restore-motion" type="button" disabled>恢复原动作</button>
+        <section id="oscillator-panel" aria-label="振荡器参数与播放" hidden>
+          <p class="oscillator-hint">原地预览 · 共用时钟 · 每个舵机独立周期</p>
+          <div class="oscillator-transport">
+            <button id="oscillator-play" type="button" disabled>播放</button>
+            <button id="oscillator-pause" type="button" disabled>暂停</button>
+            <button id="oscillator-stop" type="button" disabled>停止</button>
+            <label for="oscillator-speed">速度</label>
+            <select id="oscillator-speed" disabled>
+              <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option><option value="1.5">1.5×</option>
+              <option value="2">2×</option><option value="4">4×</option>
+            </select>
+          </div>
+          <output id="oscillator-status">0ms · 已停止 · 1×</output>
+          <details class="oscillator-editor" open>
+            <summary>编辑四个 12 位数组</summary>
+            <p class="oscillator-hint">数组顺序（索引 0～11）：<code id="oscillator-order"></code></p>
+            <label for="oscillator-period">period · 周期（ms，大于 0）</label>
+            <textarea id="oscillator-period" rows="3" spellcheck="false" disabled></textarea>
+            <label for="oscillator-amplitude">amplitude · 振幅（°）</label>
+            <textarea id="oscillator-amplitude" rows="3" spellcheck="false" disabled></textarea>
+            <label for="oscillator-offset">offset · 相对 90° 的偏移（°）</label>
+            <textarea id="oscillator-offset" rows="3" spellcheck="false" disabled></textarea>
+            <label for="oscillator-phase">phase · 初始相位（°）</label>
+            <textarea id="oscillator-phase" rows="3" spellcheck="false" disabled></textarea>
+            <button id="oscillator-apply" type="button" disabled>应用并播放</button>
+          </details>
+          <div class="oscillator-files">
+            <button id="oscillator-save" type="button" disabled>保存参数</button>
+            <button id="oscillator-load" type="button" disabled>载入参数</button>
+            <input id="oscillator-file" type="file" accept=".json,application/json" hidden />
+          </div>
+          <p id="oscillator-message" role="status">机器人加载后可使用振荡器。</p>
+        </section>
+      </section>
       <details class="joint-adjustments">
         <summary>微调关节角度</summary>
-        <p class="panel-description">每个关节可在 0～180° 之间调整。</p>
+        <p class="panel-description">逻辑角度 0～180°，90° 为中位。左右腿操作方向一致，前后以机器人身体为准。</p>
         <div id="servo-groups"></div>
       </details>
     </aside>
