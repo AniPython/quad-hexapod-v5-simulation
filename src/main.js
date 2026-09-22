@@ -17,6 +17,17 @@ import './style.css';
 const viewport = document.querySelector('#app');
 let timeline = null;
 let oscillator = null;
+let physics = null;
+const collisionButton = document.querySelector('#toggle-colliders');
+const physicsStatus = document.querySelector('#physics-status');
+function toggleColliders() {
+  if (!physics) return;
+  const visible = !physics.debug.visible;
+  physics.setDebugVisible(visible);
+  collisionButton.setAttribute('aria-pressed', String(visible));
+  collisionButton.textContent = visible ? '隐藏碰撞体' : '显示碰撞体';
+}
+collisionButton.addEventListener('click', toggleColliders);
 const timelinePanel = createTimelinePanel();
 const oscillatorPanel = createOscillatorPanel();
 function pausePlayers() { timeline?.pause(); oscillator?.pause(); }
@@ -197,6 +208,21 @@ loader.load(
     controls.minDistance = radius * 0.1;
     controls.maxDistance = Math.max(distance * 10, radius * 20);
     controls.update();
+    // WASM 异步加载，失败不影响原有姿态编辑器；热更新后不创建过期物理世界。
+    void (async () => {
+      try {
+        const { initPhysics, createRobotPhysics } = await import('./physics.js');
+        await initPhysics();
+        if (disposed) return;
+        physics = createRobotPhysics(model, scene);
+        collisionButton.disabled = false;
+        physicsStatus.textContent = `${physics.bindings.length} 个刚体 · ${physics.robotColliderCount} 个机器人碰撞体 + 地面；随姿态同步，未启用重力驱动。`;
+      } catch (error) {
+        if (disposed) return;
+        physicsStatus.textContent = '物理模型加载失败，姿态编辑仍可使用。';
+        console.error('Rapier 初始化失败：', error);
+      }
+    })();
   },
   undefined,
   (error) => {
@@ -205,6 +231,7 @@ loader.load(
     timelinePanel.fail('模型加载失败，时间轴暂不可用。');
     gaitPanel.fail();
     oscillatorPanel.fail();
+    physicsStatus.textContent = '模型加载失败，无法建立碰撞体。';
     console.error('六足机器人模型加载失败，请确认 public/models/hexapod.glb 存在且为有效 GLB 文件。', error);
   },
 );
@@ -225,6 +252,7 @@ renderer.setAnimationLoop((now) => {
   previousTime = now;
   timeline?.tick(deltaMs);
   oscillator?.tick(deltaMs);
+  physics?.update(deltaMs);
   controls.update();
   renderer.render(scene, camera);
 });
@@ -233,6 +261,9 @@ renderer.setAnimationLoop((now) => {
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
+    collisionButton.removeEventListener('click', toggleColliders);
+    physics?.dispose();
+    physics = null;
     timelinePanel.dispose();
     oscillatorPanel.dispose();
     gaitPanel.dispose();
