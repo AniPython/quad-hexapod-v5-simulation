@@ -54,7 +54,8 @@ test('暂定前左约定与真实模型零件的几何分布一致', async () =>
     for (const leg of ['F', 'M', 'B']) {
       const upper = centerOf(bindings.get(`${side}${leg}U`).object);
       const lower = centerOf(bindings.get(`${side}${leg}D`).object);
-      assert.ok(upper.y > lower.y);
+      // 新装配处于趴下姿态，下舵机外壳中心不一定低于身体上的舵机。
+      assert.ok(upper.distanceTo(lower) > 0.02);
       assert.ok(Math.hypot(upper.x - bodyCenter.x, upper.z - bodyCenter.z)
         < Math.hypot(lower.x - bodyCenter.x, lower.z - bodyCenter.z));
     }

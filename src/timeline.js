@@ -1,5 +1,6 @@
 import { robotConfig } from './robotConfig.js';
 import { angleSpace, legacyPoseToLogical } from './angleConvention.js';
+import { modelCalibration, previousModelPoseToCurrent } from './modelCalibration.js';
 
 // 时间单位为毫秒，角度单位为 degree。此模块不依赖 DOM 或 Three.js。
 export function validateKeyframes(input, config = robotConfig) {
@@ -171,19 +172,27 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ version: 2, angleSpace, keyframes: getState().keyframes,
+    return JSON.stringify({ version: 3, angleSpace, modelCalibration, keyframes: getState().keyframes,
       ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
     }, null, 2);
   }
   function importJSON(json) {
     const data = JSON.parse(json);
-    if (!data || ![1, 2].includes(data.version)
-      || (data.version === 2 && data.angleSpace !== angleSpace)
+    if (!data || ![1, 2, 3].includes(data.version)
+      || (data.version >= 2 && data.angleSpace !== angleSpace)
+      || (data.version === 3 && data.modelCalibration !== modelCalibration)
       || (data.version === 1 && Object.hasOwn(data, 'angleSpace'))) throw new Error('动作文件版本或角度约定无效');
     // 先校验旧数据再迁移，避免字符串等非法角度被隐式转换为数字。
     const frames = validateKeyframes(data.keyframes);
-    replaceAction({ keyframes: data.version === 1
-      ? frames.map(frame => ({ ...frame, servos: legacyPoseToLogical(frame.servos) })) : frames,
+    const converted = data.version === 3 ? frames : frames.map(frame => ({ ...frame,
+      servos: previousModelPoseToCurrent(data.version === 1 ? legacyPoseToLogical(frame.servos) : frame.servos),
+    }));
+    // 新零位可能使旧动作超出 0～180°：明确拒绝，而不是限幅后悄悄改变动作。
+    if (data.version < 3) {
+      try { validateKeyframes(converted); }
+      catch (error) { throw new Error(`旧动作换算到新版趴下零位后超出范围，请调整角度：${error.message}`); }
+    }
+    replaceAction({ keyframes: converted,
     rootMotion: data.rootMotion ?? null });
   }
   return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };

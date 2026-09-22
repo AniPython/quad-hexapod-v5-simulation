@@ -1,6 +1,7 @@
 import { robotConfig } from './robotConfig.js';
 import { oscillatorGaits, oscillatorServoOrder } from './oscillatorGaits.js';
 import { angleSpace, legacyOscillatorsToLogical } from './angleConvention.js';
+import { modelCalibration, previousModelOscillatorsToCurrent } from './modelCalibration.js';
 
 const fields = ['period', 'amplitude', 'offset', 'phase'];
 
@@ -106,16 +107,22 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ version: 2, angleSpace, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ version: 3, angleSpace, modelCalibration, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
     const validated = validateOscillatorParameters(data);
-    if (!Object.hasOwn(data, 'version') && !Object.hasOwn(data, 'angleSpace')) {
-      setParameters(legacyOscillatorsToLogical(validated, oscillatorServoOrder));
-    } else {
-      if (data.version !== 2 || data.angleSpace !== angleSpace) throw new Error('振荡器文件版本或角度约定无效');
-      setParameters(validated);
+    const legacy = !Object.hasOwn(data, 'version') && !Object.hasOwn(data, 'angleSpace');
+    if (!legacy && (![2, 3].includes(data.version) || data.angleSpace !== angleSpace
+      || (data.version === 3 && data.modelCalibration !== modelCalibration))) {
+      throw new Error('振荡器文件版本或角度约定无效');
     }
+    const logical = legacy ? legacyOscillatorsToLogical(validated, oscillatorServoOrder) : validated;
+    const current = data.version === 3 ? logical : previousModelOscillatorsToCurrent(logical, oscillatorServoOrder);
+    if (data.version !== 3) {
+      try { validateOscillatorParameters(current); }
+      catch (error) { throw new Error(`旧振荡器换算到新版趴下零位后超出范围，请调整 offset：${error.message}`); }
+    }
+    setParameters(current);
   }
   return { getState, setParameters, play, pause, stop, setSpeed, tick, exportJSON, importJSON };
 }

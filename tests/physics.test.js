@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Box3, Group, Scene, Quaternion, Vector3 } from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { initPhysics, createRobotPhysics } from '../src/physics.js';
-import { bindRobotJoints } from '../src/joints.js';
+import { bindRobotJoints, bodyAttachments } from '../src/joints.js';
 import { createRobotPivots, createServoController } from '../src/servoController.js';
 import { poses } from '../src/poses.js';
 
@@ -20,25 +20,45 @@ async function setup(scale = 1) {
   return { scene, root, model, controller, physics: createRobotPhysics(model, scene) };
 }
 
-test('真实模型创建 13 刚体、25 零件凸包和固定地面；调试数据来自 Rapier', async () => {
+test('真实模型创建 13 刚体、29 零件凸包和固定地面；调试数据来自 Rapier', async () => {
   const { physics, scene } = await setup();
   try {
     assert.equal(physics.bindings.length, 13);
-    assert.equal(physics.robotColliderCount, 31);
+    assert.equal(physics.robotColliderCount, 35);
     assert.equal(physics.feet.size, 6);
-    assert.equal(physics.world.colliders.len(), 32);
+    assert.equal(physics.world.colliders.len(), 36);
     assert.equal(physics.world.bodies.len(), 14);
     assert.ok(physics.bindings.every(({ body }) => body.isDynamic()));
     assert.equal(physics.world.impulseJoints.len(), 12);
     assert.ok([...physics.joints.values()].every(({ joint }) => joint.type() === RAPIER.JointType.Revolute));
     assert.equal(physics.debug.visible, false);
     physics.setDebugVisible(true);
-    assert.equal(physics.debug.children.length, 32);
+    assert.equal(physics.debug.children.length, 36);
     assert.ok(physics.debug.children.every(line => line.geometry.getAttribute('position').count > 0));
     physics.setDebugVisible(false);
     assert.equal(physics.debug.visible, false);
   } finally { physics.dispose(); physics.dispose(); }
   assert.equal(scene.getObjectByName('RapierColliderDebug'), undefined);
+});
+
+test('四个 LOGO 固定到身体，姿态切换、身体位移和复位后相对身体变换保持不变', async () => {
+  const { physics, model } = await setup();
+  try {
+    const body = model.getObjectByName('身体');
+    const relative = name => {
+      model.updateWorldMatrix(true, true);
+      return body.matrixWorld.clone().invert().multiply(model.getObjectByName(name).matrixWorld);
+    };
+    const initial = bodyAttachments.map(relative);
+    bodyAttachments.forEach(name => assert.equal(model.getObjectByName(name).parent, physics.bindings[0].visual));
+    for (const pose of [poses.stand, poses.lieDown, poses.raiseBody]) {
+      physics.controller.applyPose(pose);
+      for (let i = 0; i < 120; i++) physics.update(1000 / 120);
+      bodyAttachments.forEach((name, i) => relative(name).elements.forEach((n, j) => assert.ok(Math.abs(n - initial[i].elements[j]) < 1e-7)));
+    }
+    physics.reset();
+    bodyAttachments.forEach((name, i) => relative(name).elements.forEach((n, j) => assert.ok(Math.abs(n - initial[i].elements[j]) < 1e-7)));
+  } finally { physics.dispose(); }
 });
 
 test('关节组合、位移、转向与缩放后的碰撞形状保持模型世界坐标对齐', async () => {

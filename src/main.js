@@ -23,7 +23,7 @@ function resetPhysics() {
   if (!physics) return;
   pausePlayers();
   physics.reset();
-  servoPanel.syncAngles(physics.controller.getServoAngles(), '机器人位置已复位，目标角度 90°');
+  servoPanel.syncAngles(physics.controller.getServoAngles(), '机器人已复位 · 趴下姿态 · 全部目标 90°');
 }
 resetPhysicsButton.addEventListener('click', resetPhysics);
 function toggleColliders() {
@@ -72,7 +72,7 @@ controls.maxDistance = 100;
 controls.update();
 
 // 网格位于 XZ 平面；红、绿、蓝坐标轴分别代表 X、Y、Z。
-const grid = new THREE.GridHelper(2, 20, 0xa6adb7, 0xd1d6de);
+const grid = new THREE.GridHelper(4, 40, 0xa6adb7, 0xd1d6de);
 const axes = new THREE.AxesHelper(3);
 scene.add(grid, axes);
 

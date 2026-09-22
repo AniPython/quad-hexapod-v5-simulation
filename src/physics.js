@@ -1,9 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { BoxGeometry, BufferAttribute, BufferGeometry, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three';
-import { legAssemblies } from './joints.js';
+import { bodyAttachments, legAssemblies } from './joints.js';
 import { robotConfig } from './robotConfig.js';
 import { createMotorController, servoMotorRadians } from './motorController.js';
 import { physicalConfig, massForPart } from './physicalConfig.js';
+import { footPadCenters } from './modelCalibration.js';
 
 let initialization;
 export function initPhysics() {
@@ -65,7 +66,7 @@ export function createRobotPhysics(model, scene, {
     model.updateWorldMatrix(true, true);
     const commonRotation = requireNode('STEP_Root').getWorldQuaternion(new Quaternion()).normalize();
     const plans = [{ name: '身体', anchor: requireNode('身体'),
-      meshes: ['身体', ...legAssemblies.map(leg => robotConfig[`${leg.name}U`].servoNode)] }];
+      meshes: ['身体', ...bodyAttachments, ...legAssemblies.map(leg => robotConfig[`${leg.name}U`].servoNode)] }];
     for (const leg of legAssemblies) {
       plans.push({ name: `${leg.name}U`, anchor: requireNode(robotConfig[`${leg.name}U`].node), meshes: [leg.upperLink] });
       plans.push({ name: `${leg.name}D`, anchor: requireNode(robotConfig[`${leg.name}D`].node),
@@ -108,27 +109,9 @@ export function createRobotPhysics(model, scene, {
           .setTranslation(...ballastPosition).setMass(ballastMassKg).setSensor(true), body));
       }
       if (plan.name.endsWith('D')) {
-        // 下肢最低端加独立脚垫；其接触系数只作用于脚端，不施加额外质量。
-        const limb = requireNode(plan.meshes.at(-1));
-        const vertices = limb.geometry.getAttribute('position');
-        let lowest = Infinity;
-        const worldPoint = new Vector3();
-        for (let i = 0; i < vertices.count; i++) {
-          worldPoint.fromBufferAttribute(vertices, i).applyMatrix4(limb.matrixWorld);
-          lowest = Math.min(lowest, worldPoint.y);
-        }
-        const local = new Vector3();
-        let count = 0;
-        for (let i = 0; i < vertices.count; i++) {
-          worldPoint.fromBufferAttribute(vertices, i).applyMatrix4(limb.matrixWorld);
-          if (worldPoint.y <= lowest + 0.001) {
-            local.add(worldPoint.applyMatrix4(inverse));
-            count++;
-          }
-        }
-        if (!count) throw new Error(`无法定位脚底：${plan.name}`);
-        local.multiplyScalar(1 / count);
-        local.add(new Vector3(0, -0.001, 0).applyQuaternion(rotation.clone().invert()));
+        // 使用新版装配中的真实脚端位置，避免趴下时将脚垫误放到膝部。
+        const local = new Vector3(...footPadCenters[plan.name.slice(0, 2)])
+          .applyMatrix4(requireNode('STEP_Root').matrixWorld).applyMatrix4(inverse);
         const pad = world.createCollider(RAPIER.ColliderDesc.ball(0.0025)
           .setTranslation(local.x, local.y, local.z).setMass(0)
           .setFriction(physicalConfig.friction.foot).setCollisionGroups(0x00020001)

@@ -1,4 +1,5 @@
 import { poses } from './poses.js';
+import { previousModelAngleShift } from './modelCalibration.js';
 
 // 对角三角分组：任意时刻最多只抬起一组三条腿。
 export const tripodGroups = Object.freeze({
@@ -46,10 +47,10 @@ export function createTripodGait(id) {
         const travel = left ? option.left : option.right;
         // 当前模型前方为 -Z：左右腿增大逻辑 U 角度都向前摆。
         const swingDirection = travel;
-        servos[`${leg}U`] = 90 + swingDirection * (group === 'A' ? phase.a : phase.b) * 16;
+        servos[`${leg}U`] = poses.stand[`${leg}U`] + swingDirection * (group === 'A' ? phase.a : phase.b) * 16;
         if (option.lateralPerCycle) {
           const { center, direction } = crabLegs[leg];
-          servos[`${leg}U`] = center + direction * Math.sign(option.lateralPerCycle)
+          servos[`${leg}U`] = center - previousModelAngleShift[`${leg}U`] + direction * Math.sign(option.lateralPerCycle)
             * (group === 'A' ? phase.a : phase.b) * 12;
         }
         // 逻辑下关节统一增大角度抬腿，镜像由模型控制配置处理。

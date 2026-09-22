@@ -27,6 +27,7 @@ async function setup() {
 test('六个姿态均为完整 12 舵机角度，重复切换不会保留上一个姿态的角度', async () => {
   const { controller, notifications } = await setup();
   assert.equal(poseOptions.length, 6);
+  assert.ok(Object.values(poses.lieDown).every(angle => angle === 90), '趴下必须与新版 90° 装配零位一致');
   assert.equal(new Set(poseOptions.map(({ id }) => id)).size, 6);
   for (const { id } of poseOptions) {
     assert.deepEqual(Object.keys(poses[id]).sort(), Object.keys(robotConfig).sort());

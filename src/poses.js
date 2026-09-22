@@ -1,14 +1,18 @@
-// 六个完整姿态，所有数值均为逻辑关节角度（degree）。
+import { previousModelPoseToCurrent } from './modelCalibration.js';
+
+// 六个完整姿态，所有数值均为当前模型的逻辑关节角度（degree）。
 // 左右方向统一：增大上关节向前摆，增大下关节向上抬。
-// 站立保留一定屈腿量，为身体升高留出空间；90° 复位仍保留为独立操作。
-export const poses = Object.freeze({
-  stand: Object.freeze({ LFU: 90, LFD: 115, LMU: 90, LMD: 115, LBU: 90, LBD: 110, RFU: 90, RFD: 120, RMU: 90, RMD: 115, RBU: 90, RBD: 105 }),
-  lieDown: Object.freeze({ LFU: 90, LFD: 170, LMU: 90, LMD: 170, LBU: 90, LBD: 165, RFU: 90, RFD: 170, RMU: 90, RMD: 170, RBU: 90, RBD: 160 }),
-  liftLeftFront: Object.freeze({ LFU: 90, LFD: 180, LMU: 90, LMD: 115, LBU: 90, LBD: 110, RFU: 90, RFD: 120, RMU: 90, RMD: 115, RBU: 90, RBD: 105 }),
-  liftRightFront: Object.freeze({ LFU: 90, LFD: 115, LMU: 90, LMD: 115, LBU: 90, LBD: 110, RFU: 90, RFD: 180, RMU: 90, RMD: 115, RBU: 90, RBD: 105 }),
-  lowerBody: Object.freeze({ LFU: 90, LFD: 140, LMU: 90, LMD: 140, LBU: 90, LBD: 135, RFU: 90, RFD: 145, RMU: 90, RMD: 140, RBU: 90, RBD: 130 }),
-  raiseBody: Object.freeze({ LFU: 90, LFD: 80, LMU: 90, LMD: 80, LBU: 90, LBD: 70, RFU: 90, RFD: 90, RMU: 90, RMD: 80, RBU: 90, RBD: 70 }),
-});
+// 保存原站立几何形态，通过标定转换到新版零位；全部 90° 就是导入的趴下姿态。
+const stand = previousModelPoseToCurrent({ LFU: 90, LFD: 115, LMU: 90, LMD: 115, LBU: 90, LBD: 110, RFU: 90, RFD: 120, RMU: 90, RMD: 115, RBU: 90, RBD: 105 });
+export const poses = Object.freeze(Object.fromEntries(Object.entries({
+  stand,
+  lieDown: Object.fromEntries(Object.keys(stand).map(name => [name, 90])),
+  liftLeftFront: { ...stand, LFD: stand.LFD + 65 },
+  liftRightFront: { ...stand, RFD: stand.RFD + 60 },
+  lowerBody: Object.fromEntries(Object.entries(stand).map(([name, angle]) => [name, angle + (name.endsWith('D') ? 25 : 0)])),
+  // 新零位改变了可达范围，升高保留 5° 余量，不使用已越界的旧版角度。
+  raiseBody: Object.fromEntries(Object.entries(stand).map(([name, angle]) => [name, name.endsWith('D') ? Math.max(5, angle - 25) : angle])),
+}).map(([id, pose]) => [id, Object.freeze(pose)])));
 
 export const poseOptions = Object.freeze([
   { id: 'stand', label: '站立' },

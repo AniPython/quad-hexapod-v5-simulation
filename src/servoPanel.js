@@ -114,8 +114,8 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     try {
       onBeforeEdit();
       Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
-      markPose();
-      status.textContent = '全部 12 个电机目标已设为 90°。';
+      markPose('lieDown');
+      status.textContent = '全部目标 90° · 趴下姿态';
     } catch (error) {
       fail('姿态恢复失败，请查看控制台。');
       console.error(error);
@@ -132,12 +132,12 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       rows.forEach(({ slider }) => { slider.disabled = false; });
       reset.disabled = false;
       poseButtons.forEach((button) => { button.disabled = false; });
-      markPose();
-      status.textContent = '选择上方姿态即可开始。';
+      markPose('lieDown');
+      status.textContent = '初始趴下姿态 · 全部目标 90°';
     },
     syncAngles(angles, label = '时间轴电机目标') {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
-      markPose();
+      markPose(Object.values(angles).every(angle => angle === 90) ? 'lieDown' : null);
       status.textContent = label;
     },
     fail,

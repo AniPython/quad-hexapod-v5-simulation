@@ -91,8 +91,8 @@ test('前后动作摆幅反向，左右转的全部上关节摆幅反向', () =>
   forward.forEach((frame, i) => {
     for (const name of Object.keys(frame.servos)) {
       if (name.endsWith('U')) {
-        assert.equal(frame.servos[name] + backward[i].servos[name], 180);
-        assert.equal(left[i].servos[name] + right[i].servos[name], 180);
+        assert.ok(Math.abs(frame.servos[name] + backward[i].servos[name] - 2 * poses.stand[name]) < 1e-9);
+        assert.ok(Math.abs(left[i].servos[name] + right[i].servos[name] - 2 * poses.stand[name]) < 1e-9);
       } else {
         assert.equal(frame.servos[name], backward[i].servos[name]);
         assert.equal(left[i].servos[name], right[i].servos[name]);

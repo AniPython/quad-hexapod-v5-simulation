@@ -1,3 +1,5 @@
+import { previousModelOscillatorsToCurrent } from './modelCalibration.js';
+
 // 四个数组必须始终使用此顺序，与 UI 中左右交错的分组显示顺序无关。
 export const oscillatorServoOrder = Object.freeze([
   'LFU', 'LFD', 'LMU', 'LMD', 'LBU', 'LBD',
@@ -48,5 +50,6 @@ export const oscillatorGaits = Object.freeze(Object.fromEntries(Object.entries({
     phase: [0, 90, 0, 270, 180, 90, 0, 270, 0, 90, 180, 270],
   },
 }).map(([id, parameters]) => [id, Object.freeze(Object.fromEntries(
-  Object.entries(parameters).map(([key, values]) => [key, Object.freeze(values)]),
+  // 内置动作保留原波形，中心偏移按新版趴下零位换算；对外四数组仍全部使用 degree/ms。
+  Object.entries(previousModelOscillatorsToCurrent(parameters, oscillatorServoOrder)).map(([key, values]) => [key, Object.freeze(values)]),
 ))])));

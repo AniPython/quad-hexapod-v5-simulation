@@ -18,7 +18,7 @@
         <div id="pose-buttons" class="pose-buttons"></div>
       </section>
       <p id="servo-status" role="status">正在加载模型…</p>
-      <button id="reset-servos" type="button" disabled>全部目标恢复 90°</button>
+      <button id="reset-servos" type="button" disabled>全部目标恢复 90°（趴下）</button>
       <section class="physics-panel" aria-label="碰撞体调试">
         <button id="toggle-colliders" type="button" aria-pressed="false" disabled>显示碰撞体</button>
         <button id="reset-physics" type="button" disabled>复位机器人位置</button>
@@ -71,7 +71,7 @@
       </section>
       <details class="joint-adjustments">
         <summary>微调关节角度</summary>
-        <p class="panel-description">滑块设置电机目标，实际角度由物理关节反馈。逻辑角度 0～180°，90° 为中位；左右腿方向一致。</p>
+        <p class="panel-description">滑块设置电机目标，实际角度由物理关节反馈。逻辑角度 0～180°，全部 90° 为初始趴下姿态；左右腿方向一致。</p>
         <div id="servo-groups"></div>
       </details>
     </aside>

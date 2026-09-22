@@ -28,6 +28,9 @@ export const legAssemblies = Object.freeze([
   { name: 'RB', upperLink: '上肢_B02', lowerLimb: '下肢05', mirrorFamily: 'B' },
 ].map(Object.freeze));
 
+// 身体固定附件：物理模式下与身体共用刚体，不增加舵机或关节。
+export const bodyAttachments = Object.freeze(['LOGO', 'LOGO_1', 'LOGO_2', 'LOGO_3']);
+
 // 当前绑定的是舵机外壳网格，不是可直接驱动的关节节点。
 // 上关节 z 来自 CAD 局部竖直方向的推定；下关节 x 仅为待校准占位。
 // 斜置关节需要对齐专用枢轴坐标系，不能直接旋转现有 Mesh。
