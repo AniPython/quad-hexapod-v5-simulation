@@ -16,18 +16,32 @@ const viewport = document.querySelector('#app');
 let timeline = null;
 let oscillator = null;
 let physics = null;
+let simulation = null;
+const physicsSwitch = document.querySelector('#physics-enabled');
+function switchPhysics() {
+  if (!simulation) return;
+  pausePlayers();
+  simulation.setEnabled(physicsSwitch.checked);
+  collisionButton.disabled = !simulation.enabled;
+  collisionButton.setAttribute('aria-pressed', 'false');
+  collisionButton.textContent = '显示碰撞体';
+  physicsStatus.textContent = simulation.enabled ? '物理仿真已开启' : '物理仿真已关闭 · 直接预览姿态';
+  servoPanel.syncAngles(simulation.controller.getServoAngles(), '已切换模式，保留目标角度');
+  servoPanel.syncActualAngles(simulation.controller.getActualAngles());
+}
+physicsSwitch.addEventListener('change', switchPhysics);
 const collisionButton = document.querySelector('#toggle-colliders');
 const physicsStatus = document.querySelector('#physics-status');
 const resetPhysicsButton = document.querySelector('#reset-physics');
 function resetPhysics() {
   if (!physics) return;
   pausePlayers();
-  physics.reset();
-  servoPanel.syncAngles(physics.controller.getServoAngles(), '机器人已复位 · 趴下姿态 · 全部目标 90°');
+  simulation.reset();
+  servoPanel.syncAngles(simulation.controller.getServoAngles(), '机器人已复位 · 趴下姿态 · 全部目标 90°');
 }
 resetPhysicsButton.addEventListener('click', resetPhysics);
 function toggleColliders() {
-  if (!physics) return;
+  if (!physics || !simulation.enabled) return;
   const visible = !physics.debug.visible;
   physics.setDebugVisible(visible);
   collisionButton.setAttribute('aria-pressed', String(visible));
@@ -191,12 +205,14 @@ loader.load(
     // 等待 WASM 和物理关节就绪后才启用控件，避免输入绕过物理电机。
     void (async () => {
       try {
-        const { initPhysics, createRobotPhysics } = await import('./physics.js');
+        const { initPhysics } = await import('./physics.js');
+        const { createSimulation } = await import('./simulation.js');
         await initPhysics();
         if (disposed) return;
         if (!jointsReady) throw new Error('模型关节绑定未就绪');
-        physics = createRobotPhysics(model, scene);
-        const servoController = physics.controller;
+        simulation = createSimulation(model, scene);
+        physics = simulation.physics;
+        const servoController = simulation.controller;
         servoPanel.connect(servoController);
         timeline = createTimeline(servoController, {
           onBeforeApply: () => { oscillator?.pause(); gaitPanel.setMode('keyframes'); },
@@ -223,11 +239,13 @@ loader.load(
 
         resetPhysicsButton.disabled = false;
         collisionButton.disabled = false;
+        physicsSwitch.disabled = false;
         physicsStatus.textContent = `${physics.bindings.length} 个刚体 · ${physics.robotColliderCount} 个机器人碰撞体 · 12 个旋转关节；电机驱动，重力与地面接触已启用。`;
       } catch (error) {
         if (disposed) return;
         physicsStatus.textContent = '物理关节初始化失败，请刷新重试。';
-        physics?.dispose();
+        simulation?.dispose();
+        simulation = null;
         physics = null;
         servoPanel.fail('物理关节未就绪，暂不可控制。');
         timelinePanel.fail('物理关节未就绪，暂不可播放。');
@@ -266,24 +284,26 @@ let lastPhysicsUpdate = 0;
 renderer.setAnimationLoop((now) => {
   const deltaMs = previousTime === null ? 0 : now - previousTime;
   previousTime = now;
-  physics?.update(deltaMs, stepMs => {
+  simulation?.update(deltaMs, stepMs => {
     timeline?.tick(stepMs);
     oscillator?.tick(stepMs);
   });
   if (physics) {
-    const p = physics.bindings[0].body.translation();
+    const p = simulation.getBodyPosition();
     if (previousBodyPosition) {
       const delta = new THREE.Vector3(p.x - previousBodyPosition.x, 0, p.z - previousBodyPosition.z);
       camera.position.add(delta); controls.target.add(delta);
     }
     previousBodyPosition = { ...p };
     if (now - lastActualUpdate > 100) {
-      servoPanel.syncActualAngles(physics.controller.getActualAngles());
+      servoPanel.syncActualAngles(simulation.controller.getActualAngles());
       lastActualUpdate = now;
     }
     if (now - lastPhysicsUpdate > 500) {
       const center = physics.getCenterOfMass();
-      physicsStatus.textContent = `12 个 SG90 物理关节 · ${Math.round(physics.getTotalMass() * 1000)}g · 重心高度 ${(center.y * 1000).toFixed(0)}mm · 脚底接触 ${physics.getFootContacts().length}/6`;
+      physicsStatus.textContent = simulation.enabled
+        ? `12 个 SG90 物理关节 · ${Math.round(physics.getTotalMass() * 1000)}g · 重心高度 ${(center.y * 1000).toFixed(0)}mm · 脚底接触 ${physics.getFootContacts().length}/6`
+        : '物理仿真已关闭 · 直接预览姿态（无重力和碰撞）';
       lastPhysicsUpdate = now;
     }
   }
@@ -297,7 +317,9 @@ if (import.meta.hot) {
     disposed = true;
     collisionButton.removeEventListener('click', toggleColliders);
     resetPhysicsButton.removeEventListener('click', resetPhysics);
-    physics?.dispose();
+    physicsSwitch.removeEventListener('change', switchPhysics);
+    simulation?.dispose();
+    simulation = null;
     physics = null;
     timelinePanel.dispose();
     oscillatorPanel.dispose();

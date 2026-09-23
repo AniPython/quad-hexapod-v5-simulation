@@ -118,6 +118,13 @@ canvas {
 #keyframe-time { width: 70px; }
 #timeline-message { margin: 10px 0 0; color: #64748b; line-height: 1.5; }
 .physics-panel { margin: 16px 0; }
+.physics-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; font-weight: 600; cursor: pointer; }
+.physics-switch input { appearance: none; width: 44px; height: 24px; border-radius: 12px; background: #94a3b8; position: relative; cursor: pointer; flex: none; }
+.physics-switch input::after { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: white; transition: transform 0.15s; }
+.physics-switch input:checked { background: #2563eb; }
+.physics-switch input:checked::after { transform: translateX(20px); }
+.physics-switch input:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.physics-switch input:disabled { opacity: 0.5; cursor: default; }
 #toggle-colliders { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; cursor: pointer; }
 #toggle-colliders[aria-pressed="true"] { background: #2563eb; color: white; border-color: #2563eb; }
 #toggle-colliders:disabled { opacity: 0.5; cursor: default; }

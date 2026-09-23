@@ -14,6 +14,11 @@
         <h1 id="servo-panel-title">机器人姿态</h1>
         <p class="panel-description">角度增大：向前摆 / 向上抬<br />角度减小：向后摆 / 向下压</p>
       </header>
+      <label class="physics-switch" for="physics-enabled">
+        <span>物理仿真</span>
+        <input id="physics-enabled" type="checkbox" role="switch" checked disabled aria-describedby="physics-mode-hint" />
+      </label>
+      <p id="physics-mode-hint" class="panel-description">开启：重力、碰撞与电机驱动。关闭：直接预览姿态。切换会暂停动作并复位位置，保留目标角度。</p>
       <section aria-label="一键姿态">
         <div id="pose-buttons" class="pose-buttons"></div>
       </section>
