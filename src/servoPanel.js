@@ -51,8 +51,8 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       slider.value = String(config.home);
       slider.disabled = true;
       slider.dataset.servo = name;
-      slider.setAttribute('aria-label', `${group.label}${labelText} ${name} 角度`);
-      slider.title = suffix === 'U' ? '减小：向后摆；增大：向前摆' : '减小：向下压；增大：向上抬';
+      slider.setAttribute('aria-label', `${labelText} ${name} 角度`);
+      slider.title = name.endsWith('U') ? '减小：向后摆；增大：向前摆' : '减小：向下压；增大：向上抬';
       const output = document.createElement('output');
       output.id = `${name.toLowerCase()}-angle-value`;
       output.htmlFor = slider.id;
