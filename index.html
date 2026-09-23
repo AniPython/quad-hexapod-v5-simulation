@@ -26,7 +26,6 @@
       <button id="reset-servos" type="button" disabled>全部目标恢复 90°（趴下）</button>
       <section class="physics-panel" aria-label="碰撞体调试">
         <button id="toggle-colliders" type="button" aria-pressed="false" disabled>显示碰撞体</button>
-        <button id="reset-physics" type="button" disabled>复位机器人位置</button>
         <p id="physics-status" role="status">正在准备物理模型…</p>
       </section>
       <section class="gait-section" aria-labelledby="gait-title">
@@ -75,15 +74,15 @@
         </section>
       </section>
     </aside>
-    <section id="joint-card" class="joint-card" aria-labelledby="joint-card-title">
+    <section id="joint-card" class="joint-card is-collapsed" aria-labelledby="joint-card-title">
       <header class="joint-card-header">
-        <h2 id="joint-card-title">微调关节角度</h2>
-        <button id="joint-card-toggle" type="button" aria-label="缩略关节角度面板" aria-expanded="true" title="缩略">
+        <h2 id="joint-card-title">关节角度</h2>
+        <button id="joint-card-toggle" type="button" aria-label="展开关节角度面板" aria-expanded="false" title="展开">
           <svg class="collapse-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
           <svg class="expand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
         </button>
       </header>
-      <p class="joint-card-description">滑块设置电机目标，实际角度由物理关节反馈。逻辑角度 0～180°，全部 90° 为初始趴下姿态。</p>
+      <p class="joint-card-description">逻辑角度 0～180°，全部 90° 为初始趴下姿态。</p>
       <div id="servo-groups" class="servo-grid"></div>
       <div id="servo-angle-summary" class="servo-angle-summary" aria-label="12 个舵机目标角度" aria-live="polite"></div>
     </section>

@@ -32,14 +32,6 @@ function switchPhysics() {
 physicsSwitch.addEventListener('change', switchPhysics);
 const collisionButton = document.querySelector('#toggle-colliders');
 const physicsStatus = document.querySelector('#physics-status');
-const resetPhysicsButton = document.querySelector('#reset-physics');
-function resetPhysics() {
-  if (!physics) return;
-  pausePlayers();
-  simulation.reset();
-  servoPanel.syncAngles(simulation.controller.getServoAngles(), '机器人已复位 · 趴下姿态 · 全部目标 90°');
-}
-resetPhysicsButton.addEventListener('click', resetPhysics);
 function toggleColliders() {
   if (!physics || !simulation.enabled) return;
   const visible = !physics.debug.visible;
@@ -237,7 +229,6 @@ loader.load(
         gaitPanel.renderOscillator(oscillator.getState());
         gaitPanel.connect(timeline, servoController, (angles) => servoPanel.syncAngles(angles));
 
-        resetPhysicsButton.disabled = false;
         collisionButton.disabled = false;
         physicsSwitch.disabled = false;
         physicsStatus.textContent = `${physics.bindings.length} 个刚体 · ${physics.robotColliderCount} 个机器人碰撞体 · 12 个旋转关节；电机驱动，重力与地面接触已启用。`;
@@ -316,7 +307,6 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
     collisionButton.removeEventListener('click', toggleColliders);
-    resetPhysicsButton.removeEventListener('click', resetPhysics);
     physicsSwitch.removeEventListener('change', switchPhysics);
     simulation?.dispose();
     simulation = null;
