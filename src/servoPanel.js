@@ -6,6 +6,15 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
   const container = document.querySelector('#servo-groups');
   const reset = document.querySelector('#reset-servos');
   const status = document.querySelector('#servo-status');
+  const angleSummary = document.querySelector('#servo-angle-summary');
+  const jointCard = document.querySelector('#joint-card');
+  const cardToggle = document.querySelector('#joint-card-toggle');
+  function toggleCard() {
+    const collapsed = jointCard.classList.toggle('is-collapsed');
+    cardToggle.setAttribute('aria-expanded', String(!collapsed));
+    cardToggle.setAttribute('aria-label', collapsed ? '展开关节角度面板' : '缩略关节角度面板');
+    cardToggle.title = collapsed ? '展开' : '缩略';
+  }
   const poseContainer = document.querySelector('#pose-buttons');
   const poseButtons = new Map();
   const rows = new Map();
@@ -22,17 +31,14 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     poseButtons.set(option.id, button);
   }
   container.replaceChildren();
-  for (const group of servoGroups) {
-    const section = document.createElement('fieldset');
-    section.className = 'servo-group';
-    const legend = document.createElement('legend');
-    legend.textContent = group.label;
-    section.appendChild(legend);
-    for (const [suffix, labelText] of [['U', '上'], ['D', '下']]) {
-      const name = `${group.name}${suffix}`;
+  const gridOrder = ['LFD', 'LFU', 'RFU', 'RFD', 'LMD', 'LMU', 'RMU', 'RMD', 'LBD', 'LBU', 'RBU', 'RBD'];
+  const labelForServo = Object.fromEntries(servoGroups.flatMap(group => [['U', '上'], ['D', '下']].map(([suffix, label]) => [`${group.name}${suffix}`, `${group.label}${label}`])));
+  for (const name of gridOrder) {
+      const labelText = labelForServo[name];
       const config = robotConfig[name];
       const row = document.createElement('div');
       row.className = 'servo-row';
+      row.dataset.servo = name;
       const label = document.createElement('label');
       label.htmlFor = `${name.toLowerCase()}-angle`;
       label.textContent = labelText;
@@ -56,19 +62,25 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       actual.className = 'servo-actual';
       actual.id = `${name.toLowerCase()}-actual`;
       actual.textContent = '实际：—';
+      const summaryValue = document.createElement('output');
+      summaryValue.className = 'servo-angle-value';
+      summaryValue.dataset.servo = name;
+      summaryValue.textContent = `${config.home}°`;
       row.append(label, slider, output, actual);
-      section.appendChild(row);
-      rows.set(name, { slider, output, actual });
-    }
-    container.appendChild(section);
+      container.appendChild(row);
+      angleSummary.appendChild(summaryValue);
+      rows.set(name, { slider, output, actual, summaryValue });
   }
+  cardToggle.addEventListener('click', toggleCard);
   reset.disabled = true;
 
   function showAngle(name, angle) {
-    const { slider, output } = rows.get(name);
+    const { slider, output, summaryValue } = rows.get(name);
     slider.value = String(angle);
     const displayAngle = Number(angle.toFixed(1));
     output.value = `${displayAngle}°`;
+    summaryValue.value = `${displayAngle}°`;
+    summaryValue.textContent = `${displayAngle}°`;
     slider.setAttribute('aria-valuetext', `${displayAngle} 度`);
   }
   function fail(message) {
@@ -151,6 +163,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       container.removeEventListener('input', onInput);
       reset.removeEventListener('click', onReset);
       poseContainer.removeEventListener('click', onPose);
+      cardToggle.removeEventListener('click', toggleCard);
       controller = null;
       rows.forEach(({ slider }) => { slider.disabled = true; });
       reset.disabled = true;

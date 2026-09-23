@@ -72,8 +72,27 @@ canvas {
 .pose-buttons button[aria-pressed="true"], .pose-buttons button[aria-pressed="true"]:hover:not(:disabled) { border-color: #2563eb; background: #2563eb; color: white; }
 .pose-buttons button:disabled { opacity: 0.5; cursor: default; }
 .pose-buttons button:focus-visible, #reset-servos:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
-.joint-adjustments { margin-top: 24px; border-top: 1px solid #e5e9ef; padding-top: 18px; }
-.joint-adjustments summary { cursor: pointer; font-size: 14px; color: #334155; }
+.joint-card { position: fixed; z-index: 20; top: 16px; left: 16px; width: min(480px, calc(100vw - 32px)); max-height: min(440px, calc(100vh - 32px)); box-sizing: border-box; overflow: auto; padding: 14px; border: 1px solid rgb(255 255 255 / 72%); border-radius: 16px; background: rgb(248 251 255 / 78%); box-shadow: 0 12px 36px rgb(15 23 42 / 18%), inset 0 1px rgb(255 255 255 / 80%); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); color: #334155; }
+.joint-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.joint-card-header h2 { margin: 0; color: #273444; font-size: 15px; font-weight: 650; }
+#joint-card-toggle { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 1px solid rgb(148 163 184 / 35%); border-radius: 9px; background: rgb(255 255 255 / 65%); color: #475569; cursor: pointer; }
+#joint-card-toggle:hover { background: white; color: #2563eb; }
+#joint-card-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.expand-icon { display: none; }
+.joint-card-description { margin: 5px 0 12px; color: #64748b; font-size: 11px; line-height: 1.5; }
+.servo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.servo-grid .servo-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 7px 8px; border: 1px solid rgb(203 213 225 / 55%); border-radius: 10px; background: rgb(255 255 255 / 62%); font-size: 11px; }
+.servo-grid .servo-row label { overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
+.servo-grid .servo-row input { order: 2; min-width: 0; }
+.servo-grid .servo-row output { order: 1; align-self: flex-end; margin-top: -19px; color: #2563eb; font-size: 11px; font-variant-numeric: tabular-nums; }
+.servo-grid .servo-actual { order: 3; color: #64748b; font-size: 10px; }
+.servo-angle-summary { display: none; }
+.joint-card.is-collapsed { width: min(300px, calc(100vw - 32px)); padding: 10px 12px; }
+.joint-card.is-collapsed .collapse-icon, .joint-card.is-collapsed .joint-card-description, .joint-card.is-collapsed .servo-grid { display: none; }
+.joint-card.is-collapsed .expand-icon, .joint-card.is-collapsed .servo-angle-summary { display: grid; }
+.joint-card.is-collapsed .servo-angle-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+.servo-angle-value { display: block; padding: 5px 2px; border: 1px solid rgb(203 213 225 / 48%); border-radius: 7px; background: rgb(255 255 255 / 60%); color: #2563eb; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+#joint-card-toggle:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .gait-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e9ef; }
 .gait-section h2 { margin: 0 0 12px; font-size: 15px; color: #334155; }
 #gait-status { margin: 10px 0; font-size: 12px; line-height: 1.5; }
