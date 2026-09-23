@@ -193,7 +193,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     if (!rows.has(name) || !controller) return;
     try {
       onBeforeEdit();
-      const angle = controller.setServoAngle(name, Number(event.target.value));
+      const angle = controller.setServoAngle(name, Math.round(Number(event.target.value)));
       showAngle(name, angle);
       const pair = pairedServo(name);
       const mode = linkModes.get(name);
