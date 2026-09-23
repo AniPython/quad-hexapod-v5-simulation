@@ -58,7 +58,10 @@ test('SG90 标称速度和力矩、模型质量、重心及脚底摩擦已写入
   createRobotPivots(model, bindRobotJoints(model));
   const physics = createRobotPhysics(model, scene);
   try {
-    assert.ok(Math.abs(physics.getTotalMass() - 0.252) < 1e-4);
+    const mass = physicalConfig.mass;
+    const expectedMass = mass.chassisKg + 6 * (mass.upperServoKg + mass.upperLinkKg + mass.lowerServoKg + mass.lowerLimbKg)
+      + physicalConfig.ballast.massKg;
+    assert.ok(Math.abs(physics.getTotalMass() - expectedMass) < 1e-4);
     assert.ok(Number.isFinite(physics.getCenterOfMass().y));
     assert.equal(physics.feet.size, 6);
     physics.controller.setServoAngle('LFU', 180);
@@ -77,12 +80,12 @@ test('可选配重会改变 Rapier 实际质量与重心，不生成地面接触
   const sceneA = new Scene(); const modelA = await loadModel(); sceneA.add(modelA);
   createRobotPivots(modelA, bindRobotJoints(modelA));
   const base = createRobotPhysics(modelA, sceneA);
-  const baseCenter = base.getCenterOfMass(); base.dispose();
+  const baseCenter = base.getCenterOfMass(); const baseMass = base.getTotalMass(); base.dispose();
   const sceneB = new Scene(); const modelB = await loadModel(); sceneB.add(modelB);
   createRobotPivots(modelB, bindRobotJoints(modelB));
   const weighted = createRobotPhysics(modelB, sceneB, { ballastMassKg: 0.02, ballastPosition: [0, 0, -0.03] });
   try {
-    assert.ok(Math.abs(weighted.getTotalMass() - 0.272) < 1e-4);
+    assert.ok(Math.abs(weighted.getTotalMass() - (baseMass - physicalConfig.ballast.massKg + 0.02)) < 1e-4);
     assert.ok(weighted.getCenterOfMass().y < baseCenter.y);
     assert.equal(weighted.bindings[0].colliders.at(-1).isSensor(), true);
     assert.throws(() => createRobotPhysics(modelB, sceneB, { ballastMassKg: -1 }));

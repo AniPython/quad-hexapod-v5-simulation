@@ -26,7 +26,8 @@ export function createRobotPhysics(model, scene, {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const fixedStepSeconds = 1 / 120;
   world.timestep = fixedStepSeconds;
-  world.numSolverIterations = 12;
+  // 轻上肢夹在身体与下肢之间，需要更多迭代约束两端铰链，避免拖动时轴心分离和侧摆。
+  world.numSolverIterations = 48;
   world.lengthUnit = 0.15; // 模型单位按米，机器人约 15cm。
   const bindings = [];
   const joints = new Map();

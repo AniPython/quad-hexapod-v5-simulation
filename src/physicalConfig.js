@@ -25,7 +25,7 @@ export function massForPart(name, group) {
   if (name === '身体') return physicalConfig.mass.chassisKg;
   if (bodyAttachments.includes(name)) return 0;
   if (name.startsWith('SG90')) return group === '身体' ? physicalConfig.mass.upperServoKg : physicalConfig.mass.lowerServoKg;
-  if (name.startsWith('上肢_')) return physicalConfig.mass.upperLinkKg;
+  if (name.startsWith('上肢')) return physicalConfig.mass.upperLinkKg;
   if (name.startsWith('下肢')) return physicalConfig.mass.lowerLimbKg;
   throw new Error(`未知质量配置：${name}`);
 }

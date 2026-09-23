@@ -9,7 +9,7 @@ import { bindRobotJoints, bodyAttachments } from '../src/joints.js';
 import { createRobotPivots, createServoController } from '../src/servoController.js';
 import { poses } from '../src/poses.js';
 
-async function setup(scale = 1) {
+async function setup(scale = 1, groundAligned = false) {
   await initPhysics();
   const bytes = await readFile(new URL('../public/models/hexapod.glb', import.meta.url));
   const model = (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
@@ -17,6 +17,11 @@ async function setup(scale = 1) {
   const root = new Group(); root.scale.setScalar(scale); root.position.y = 0.08; scene.add(root); root.add(model);
   createRobotPivots(model, bindRobotJoints(model));
   const controller = createServoController(model);
+  if (groundAligned) {
+    // 与页面初始化相同，模型最低点落在 Y=0，复现趴下时的膝部/地面接触。
+    root.position.y -= new Box3().setFromObject(root, true).min.y;
+    root.updateWorldMatrix(true, true);
+  }
   return { scene, root, model, controller, physics: createRobotPhysics(model, scene) };
 }
 
@@ -179,6 +184,36 @@ test('空闲和静态姿态进入休眠，不再持续抖动漂移；新目标�
       physics.controller.setServoAngle('LFU', 120);
       physics.update(1000 / 120);
       assert.ok(physics.bindings.some(binding => !binding.body.isSleeping()));
+    } finally { physics.dispose(); }
+  }
+});
+
+test('连续微调 LFU 时，上肢两端铰链不分离、不侧摆，角度变化连续', async () => {
+  for (const pose of [poses.lieDown, poses.stand]) {
+    const { physics } = await setup(1, true);
+    try {
+      physics.controller.applyPose(pose);
+      for (let i = 0; i < 120; i++) physics.update(1000 / 120);
+      let previous;
+      for (let i = 0; i < 600; i++) {
+        // 连续五秒缓慢往返拖动，不能靠目标不变时的休眠掩盖抖动。
+        const target = 90 + 40 * Math.sin(i / 600 * 2 * Math.PI);
+        physics.controller.setServoAngle('LFU', target);
+        physics.update(1000 / 120);
+        const actual = physics.controller.getActualAngles().LFU;
+        if (previous !== undefined) assert.ok(Math.abs(actual - previous) < 1, `LFU 角度跳变：${actual - previous}°`);
+        previous = actual;
+        for (const name of ['LFU', 'LFD']) {
+          const {joint, parent, child, axis} = physics.joints.get(name);
+          const parentRotation = new Quaternion().copy(parent.rotation()).normalize();
+          const childRotation = new Quaternion().copy(child.rotation()).normalize();
+          const a = new Vector3().copy(joint.anchor1()).applyQuaternion(parentRotation).add(parent.translation());
+          const b = new Vector3().copy(joint.anchor2()).applyQuaternion(childRotation).add(child.translation());
+          assert.ok(a.distanceTo(b) < 0.0002, `${name} 连接点分离超过 0.2mm`);
+          const axisError = axis.clone().applyQuaternion(parentRotation).angleTo(axis.clone().applyQuaternion(childRotation));
+          assert.ok(axisError < Math.PI / 360, `${name} 轴向侧摆超过 0.5°`);
+        }
+      }
     } finally { physics.dispose(); }
   }
 });
