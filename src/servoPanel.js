@@ -62,16 +62,65 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       actual.className = 'servo-actual';
       actual.id = `${name.toLowerCase()}-actual`;
       actual.textContent = '实际：—';
+      const linkControls = document.createElement('div');
+      linkControls.className = 'servo-link-controls';
+      for (const mode of ['sync', 'mirror']) {
+        const linkButton = document.createElement('button');
+        linkButton.type = 'button';
+        linkButton.className = 'servo-link-button';
+        linkButton.dataset.linkMode = mode;
+        linkButton.dataset.servo = name;
+        linkButton.textContent = mode === 'sync' ? '同步' : '镜像';
+        linkButton.setAttribute('aria-pressed', 'false');
+        linkButton.setAttribute('aria-label', `${labelText} ${linkButton.textContent}`);
+        linkControls.appendChild(linkButton);
+      }
       const summaryValue = document.createElement('output');
       summaryValue.className = 'servo-angle-value';
       summaryValue.dataset.servo = name;
       summaryValue.textContent = `${config.home}°`;
-      row.append(label, slider, output, actual);
+      row.append(label, slider, output, actual, linkControls);
       container.appendChild(row);
       angleSummary.appendChild(summaryValue);
       rows.set(name, { slider, output, actual, summaryValue });
   }
   cardToggle.addEventListener('click', toggleCard);
+  const linkModes = new Map();
+  function pairedServo(name) {
+    return `${name[0] === 'L' ? 'R' : 'L'}${name.slice(1)}`;
+  }
+  function updateLinkButtons() {
+    container.querySelectorAll('.servo-link-button').forEach((button) => {
+      const active = linkModes.get(button.dataset.servo) === button.dataset.linkMode;
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+  function onLinkClick(event) {
+    const button = event.target.closest('.servo-link-button');
+    if (!button) return;
+    const { servo: name, linkMode: mode } = button.dataset;
+    const pair = pairedServo(name);
+    const current = linkModes.get(name);
+    const nextMode = current === mode ? null : mode;
+    for (const member of [name, pair]) {
+      if (nextMode) linkModes.set(member, nextMode);
+      else linkModes.delete(member);
+    }
+    if (nextMode && controller) {
+      try {
+        onBeforeEdit();
+        const sourceAngle = Number(rows.get(name).slider.value);
+        const pairedAngle = nextMode === 'sync' ? sourceAngle : 180 - sourceAngle;
+        showAngle(pair, controller.setServoAngle(pair, pairedAngle));
+        markPose();
+        status.textContent = `${labelForServo[name]}与${labelForServo[pair]}已${nextMode === 'sync' ? '同步' : '镜像'}`;
+      } catch (error) {
+        fail('关节绑定失败，请查看控制台。');
+        console.error(error);
+      }
+    }
+    updateLinkButtons();
+  }
   reset.disabled = true;
 
   function showAngle(name, angle) {
@@ -113,7 +162,14 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     if (!rows.has(name) || !controller) return;
     try {
       onBeforeEdit();
-      showAngle(name, controller.setServoAngle(name, Number(event.target.value)));
+      const angle = controller.setServoAngle(name, Number(event.target.value));
+      showAngle(name, angle);
+      const pair = pairedServo(name);
+      const mode = linkModes.get(name);
+      if (mode) {
+        const pairAngle = mode === 'sync' ? angle : 180 - angle;
+        showAngle(pair, controller.setServoAngle(pair, pairAngle));
+      }
       markPose();
       status.textContent = `自定义姿态 · ${name}：${rows.get(name).output.value}`;
     } catch (error) {
@@ -134,6 +190,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     }
   }
   container.addEventListener('input', onInput);
+  container.addEventListener('click', onLinkClick);
   reset.addEventListener('click', onReset);
   poseContainer.addEventListener('click', onPose);
 
@@ -161,6 +218,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     },
     dispose() {
       container.removeEventListener('input', onInput);
+      container.removeEventListener('click', onLinkClick);
       reset.removeEventListener('click', onReset);
       poseContainer.removeEventListener('click', onPose);
       cardToggle.removeEventListener('click', toggleCard);

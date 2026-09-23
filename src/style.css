@@ -86,6 +86,12 @@ canvas {
 .servo-grid .servo-row input { order: 2; min-width: 0; }
 .servo-grid .servo-row output { order: 1; align-self: flex-end; margin-top: -19px; color: #2563eb; font-size: 11px; font-variant-numeric: tabular-nums; }
 .servo-grid .servo-actual { order: 3; color: #64748b; font-size: 10px; }
+.servo-link-controls { order: 4; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 3px; }
+.servo-link-button { min-width: 0; padding: 3px 2px; border: 1px solid rgb(203 213 225 / 75%); border-radius: 6px; background: rgb(255 255 255 / 72%); color: #64748b; font: inherit; font-size: 10px; cursor: pointer; }
+.servo-link-button:hover { border-color: #60a5fa; color: #2563eb; }
+.servo-link-button[aria-pressed="true"] { border-color: #d97706; background: #facc15; color: #422006; box-shadow: 0 0 0 2px rgb(250 204 21 / 35%); font-weight: 700; }
+.servo-row[data-servo$="U"] .servo-link-button[aria-pressed="true"] { border-color: #15803d; background: #4ade80; color: #052e16; box-shadow: 0 0 0 2px rgb(74 222 128 / 38%); }
+.servo-link-button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 .servo-angle-summary { display: none; }
 .joint-card.is-collapsed { width: min(300px, calc(100vw - 32px)); padding: 10px 12px; }
 .joint-card.is-collapsed .collapse-icon, .joint-card.is-collapsed .joint-card-description, .joint-card.is-collapsed .servo-grid { display: none; }
