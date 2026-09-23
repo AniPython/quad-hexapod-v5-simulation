@@ -82,7 +82,12 @@ canvas {
 .joint-card-description { margin: 5px 0 12px; color: #64748b; font-size: 11px; line-height: 1.5; }
 .servo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .servo-grid .servo-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 7px 8px; border: 1px solid rgb(203 213 225 / 55%); border-radius: 10px; background: rgb(255 255 255 / 62%); font-size: 11px; }
-.servo-grid .servo-row label { overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
+.servo-name-line { order: 0; display: flex; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; }
+.servo-name-line label { overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
+.servo-reset-button { display: grid; place-items: center; width: 19px; height: 19px; flex: none; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #64748b; cursor: pointer; }
+.servo-reset-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.servo-reset-button:hover:not(:disabled) { background: #e2e8f0; color: #2563eb; }
+.servo-reset-button:disabled { opacity: .45; cursor: default; }
 .servo-grid .servo-row input { order: 2; min-width: 0; }
 .servo-grid .servo-row output { order: 1; align-self: flex-end; margin-top: -19px; color: #2563eb; font-size: 11px; font-variant-numeric: tabular-nums; }
 .servo-grid .servo-actual { order: 3; color: #64748b; font-size: 10px; }

@@ -42,6 +42,14 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       const label = document.createElement('label');
       label.htmlFor = `${name.toLowerCase()}-angle`;
       label.textContent = labelText;
+      const resetOne = document.createElement('button');
+      resetOne.type = 'button';
+      resetOne.className = 'servo-reset-button';
+      resetOne.dataset.servo = name;
+      resetOne.setAttribute('aria-label', `${labelText}重置为 90 度`);
+      resetOne.title = '重置为 90°';
+      resetOne.disabled = true;
+      resetOne.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg>';
       const slider = document.createElement('input');
       slider.id = label.htmlFor;
       slider.type = 'range';
@@ -79,7 +87,10 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       summaryValue.className = 'servo-angle-value';
       summaryValue.dataset.servo = name;
       summaryValue.textContent = `${config.home}°`;
-      row.append(label, slider, output, actual, linkControls);
+      const nameLine = document.createElement('div');
+      nameLine.className = 'servo-name-line';
+      nameLine.append(label, resetOne);
+      row.append(nameLine, slider, output, actual, linkControls);
       container.appendChild(row);
       angleSummary.appendChild(summaryValue);
       rows.set(name, { slider, output, actual, summaryValue });
@@ -120,6 +131,26 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       }
     }
     updateLinkButtons();
+  }
+  function onResetOne(event) {
+    const button = event.target.closest('.servo-reset-button');
+    if (!button || !controller) return;
+    const { servo: name } = button.dataset;
+    try {
+      onBeforeEdit();
+      showAngle(name, controller.setServoAngle(name, 90));
+      const pair = pairedServo(name);
+      const mode = linkModes.get(name);
+      if (mode) {
+        const pairAngle = mode === 'sync' ? 90 : 90;
+        showAngle(pair, controller.setServoAngle(pair, pairAngle));
+      }
+      markPose();
+      status.textContent = `${labelForServo[name]}已重置为 90°`;
+    } catch (error) {
+      fail('关节重置失败，请查看控制台。');
+      console.error(error);
+    }
   }
   reset.disabled = true;
 
@@ -191,6 +222,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
   }
   container.addEventListener('input', onInput);
   container.addEventListener('click', onLinkClick);
+  container.addEventListener('click', onResetOne);
   reset.addEventListener('click', onReset);
   poseContainer.addEventListener('click', onPose);
 
@@ -199,6 +231,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       controller = nextController;
       Object.entries(controller.getServoAngles()).forEach(([name, angle]) => showAngle(name, angle));
       rows.forEach(({ slider }) => { slider.disabled = false; });
+      container.querySelectorAll('.servo-reset-button').forEach((button) => { button.disabled = false; });
       reset.disabled = false;
       poseButtons.forEach((button) => { button.disabled = false; });
       markPose('lieDown');
@@ -219,6 +252,7 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
     dispose() {
       container.removeEventListener('input', onInput);
       container.removeEventListener('click', onLinkClick);
+      container.removeEventListener('click', onResetOne);
       reset.removeEventListener('click', onReset);
       poseContainer.removeEventListener('click', onPose);
       cardToggle.removeEventListener('click', toggleCard);
