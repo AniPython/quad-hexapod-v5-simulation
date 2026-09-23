@@ -2,9 +2,9 @@ import { robotConfig, servoGroups } from './robotConfig.js';
 import { poses, poseOptions } from './poses.js';
 
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
-export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
+export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {} } = {}) {
   const container = document.querySelector('#servo-groups');
-  const reset = document.querySelector('#reset-servos');
+  const reset = document.querySelector('#reset-all');
   const status = document.querySelector('#servo-status');
   const angleSummary = document.querySelector('#servo-angle-summary');
   const jointCard = document.querySelector('#joint-card');
@@ -214,9 +214,10 @@ export function createServoPanel({ onBeforeEdit = () => {} } = {}) {
       onBeforeEdit();
       Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
       markPose('lieDown');
-      status.textContent = '全部目标 90° · 趴下姿态';
+      status.textContent = '已回到初始状态 · 世界原点 · 全部舵机 90°';
+      onResetAll();
     } catch (error) {
-      fail('姿态恢复失败，请查看控制台。');
+      fail('初始状态恢复失败，请查看控制台。');
       console.error(error);
     }
   }

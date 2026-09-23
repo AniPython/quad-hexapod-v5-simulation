@@ -59,6 +59,15 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
     if (value === 'oscillator') renderOscillator(oscillatorState);
     else if (timelineState) render(timelineState);
   }
+  function resetToDefaultMode() {
+    backup = null;
+    restore.disabled = true;
+    mode.value = 'keyframes';
+    oscillatorPanel.hidden = true;
+    restore.hidden = false;
+    buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
+    message.textContent = '已退出步态，机器人回到初始姿态。';
+  }
   mode.addEventListener('change', () => {
     onModeChange();
     setMode(mode.value);
@@ -101,7 +110,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       mode.disabled = false;
       render(timeline.getState());
     },
-    render, renderOscillator, setMode,
+    render, renderOscillator, setMode, resetToDefaultMode,
     fail() {
       buttons.forEach((button) => { button.disabled = true; });
       restore.disabled = true;

@@ -15,8 +15,8 @@ export const poses = Object.freeze(Object.fromEntries(Object.entries({
 }).map(([id, pose]) => [id, Object.freeze(pose)])));
 
 export const poseOptions = Object.freeze([
-  { id: 'stand', label: '站立' },
   { id: 'lieDown', label: '趴下' },
+  { id: 'stand', label: '站立' },
   { id: 'liftLeftFront', label: '抬左前腿' },
   { id: 'liftRightFront', label: '抬右前腿' },
   { id: 'lowerBody', label: '身体降低' },

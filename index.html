@@ -11,33 +11,35 @@
     </main>
     <aside class="servo-panel" aria-labelledby="servo-panel-title">
       <header class="panel-header">
-        <h1 id="servo-panel-title">机器人姿态</h1>
-        <p class="panel-description">角度增大：向前摆 / 向上抬<br />角度减小：向后摆 / 向下压</p>
+        <span class="panel-kicker">ROBOT STUDIO</span>
+        <h1 id="servo-panel-title">动作控制</h1>
+        <p class="panel-description">选择姿态或步态，快速预览机器人动作。</p>
       </header>
-      <label class="physics-switch" for="physics-enabled">
-        <span>物理仿真</span>
-        <input id="physics-enabled" type="checkbox" role="switch" checked disabled aria-describedby="physics-mode-hint" />
-      </label>
-      <p id="physics-mode-hint" class="panel-description">开启：重力、碰撞与电机驱动。关闭：直接预览姿态。切换会暂停动作并复位位置，保留目标角度。</p>
-      <section aria-label="一键姿态">
+      <button id="reset-all" type="button" disabled>初始状态</button>
+      <section class="physics-panel panel-section" aria-label="物理与调试">
+        <div class="section-heading"><h2>物理与调试</h2><span>仿真设置</span></div>
+        <label class="physics-switch" for="physics-enabled">
+          <span><strong>物理仿真</strong><small>重力、碰撞与电机驱动</small></span>
+          <input id="physics-enabled" type="checkbox" role="switch" checked disabled aria-describedby="physics-mode-hint" />
+        </label>
+        <button id="toggle-colliders" type="button" aria-pressed="false" disabled>显示碰撞体</button>
+        <p id="physics-status" class="panel-status" role="status">正在准备物理模型…</p>
+      </section>
+      <section class="panel-section pose-section" aria-labelledby="pose-title">
+        <div class="section-heading"><h2 id="pose-title">快捷姿态</h2><span>一键切换</span></div>
         <div id="pose-buttons" class="pose-buttons"></div>
       </section>
-      <p id="servo-status" role="status">正在加载模型…</p>
-      <button id="reset-servos" type="button" disabled>全部目标恢复 90°（趴下）</button>
-      <section class="physics-panel" aria-label="碰撞体调试">
-        <button id="toggle-colliders" type="button" aria-pressed="false" disabled>显示碰撞体</button>
-        <p id="physics-status" role="status">正在准备物理模型…</p>
-      </section>
-      <section class="gait-section" aria-labelledby="gait-title">
-        <h2 id="gait-title">步态动作</h2>
-        <label class="gait-mode-label" for="gait-mode">步态模式</label>
+      <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
+      <section class="gait-section panel-section" aria-labelledby="gait-title">
+        <div class="section-heading"><h2 id="gait-title">步态动作</h2><span>循环运动</span></div>
+        <label class="gait-mode-label" for="gait-mode">运动方式</label>
         <select id="gait-mode" disabled>
           <option value="keyframes">关键帧三角步态</option>
           <option value="oscillator">正弦振荡器</option>
         </select>
         <div id="gait-buttons" class="pose-buttons"></div>
-        <p id="gait-status" role="status">机器人加载后可使用步态。</p>
-        <button id="restore-motion" type="button" disabled>恢复原动作</button>
+        <p id="gait-status" class="panel-status" role="status">机器人加载后可使用步态。</p>
+        <button id="restore-motion" type="button" disabled>恢复进入步态前的动作</button>
         <section id="oscillator-panel" aria-label="振荡器参数与播放" hidden>
           <p class="oscillator-hint">电机目标 · 独立周期 · 暂停后继续保持目标</p>
           <div class="oscillator-transport">

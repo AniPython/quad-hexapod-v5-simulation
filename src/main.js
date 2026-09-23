@@ -13,6 +13,7 @@ import { createOscillatorPanel } from './oscillatorPanel.js';
 import './style.css';
 
 const viewport = document.querySelector('#app');
+const initialCameraPosition = new THREE.Vector3(0.3, 0.6, 0.3);
 let timeline = null;
 let oscillator = null;
 let physics = null;
@@ -47,7 +48,26 @@ const gaitPanel = createGaitPanel({
   onOscillatorPreset: (id) => oscillatorPanel.startPreset(id),
   onModeChange: pausePlayers,
 });
-const servoPanel = createServoPanel({ onBeforeEdit: pausePlayers });
+const servoPanel = createServoPanel({ onBeforeEdit: pausePlayers, onResetAll: resetSceneToOrigin });
+
+function resetSceneToOrigin() {
+  pausePlayers();
+  gaitPanel.resetToDefaultMode();
+  timeline?.replaceAction({ keyframes: [{
+    time: 0,
+    servos: Object.fromEntries(Object.keys(robotConfig).map((name) => [name, 90])),
+  }] });
+  simulation?.reset();
+  if (simulation) {
+    const angles = simulation.controller.resetAllAngles();
+    servoPanel.syncAngles(angles, '已回到初始状态 · 世界原点 · 全部舵机 90°');
+  }
+  previousBodyPosition = null;
+  controls.target.set(0, 0, 0);
+  camera.position.copy(initialCameraPosition);
+  controls.update();
+  if (timeline) timelinePanel.render(timeline.getState());
+}
 
 // 创建浅灰色场景。
 const scene = new THREE.Scene();
@@ -60,7 +80,7 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   1000,
 );
-camera.position.set(8, 6, 8);
+camera.position.copy(initialCameraPosition);
 
 // 开启抗锯齿，并限制像素比，兼顾清晰度和渲染开销。
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -180,17 +200,14 @@ loader.load(
     const size = bounds.getSize(new THREE.Vector3());
     console.log('模型世界坐标包围盒：', bounds.clone(), '模型尺寸：', size);
 
-    // 用包围球和较小的水平/垂直视角计算距离，保证整个模型进入画面。
+    // 启动视角与“初始状态”按钮完全一致，均以世界原点为观察中心。
     const radius = Math.max(size.length() / 2, 0.001);
-    const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-    const distance = (radius / Math.sin(Math.min(verticalFov, horizontalFov) / 2)) * 1.2;
-    const direction = new THREE.Vector3(8, 6, 8).normalize();
-    camera.position.copy(center).addScaledVector(direction, distance);
+    const distance = initialCameraPosition.length();
+    camera.position.copy(initialCameraPosition);
     camera.near = radius / 100;
     camera.far = Math.max(1000, distance + radius * 100);
     camera.updateProjectionMatrix();
-    controls.target.copy(center);
+    controls.target.set(0, 0, 0);
     controls.minDistance = radius * 0.1;
     controls.maxDistance = Math.max(distance * 10, radius * 20);
     controls.update();
