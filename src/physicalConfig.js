@@ -9,10 +9,10 @@ export const physicalConfig = Object.freeze({
     dampingNmSecondPerRad: 0.1, // 电机旋转阻尼，单位 N·m·s/rad，用于抑制关节运动中的振荡。
   }),
   mass: Object.freeze({
-    chassisKg: 0.036, // 身体及四个 LOGO 附件的合计估值，不重复计入装饰件质量。
-    upperServoKg: 0.009, // 每个固定在身体上的上舵机质量，单位 kg，当前为 9g。
+    chassisKg: 0.070, // 身体及四个 LOGO 附件的合计估值，不重复计入装饰件质量。
+    upperServoKg: 0.012, // 每个固定在身体上的上舵机质量，单位 kg，当前为 9g。
     upperLinkKg: 0.008, // 每个上肢连接件的质量，单位 kg，当前为 8g。
-    lowerServoKg: 0.009, // 每个固定在下肢上的下舵机质量，单位 kg，当前为 9g。
+    lowerServoKg: 0.012, // 每个固定在下肢上的下舵机质量，单位 kg，当前为 9g。
     lowerLimbKg: 0.010, // 每个下肢零件的质量，不含舵机，单位 kg，当前为 10g。
   }),
   // 可选配重通过质量和刚体局部坐标改变整机重心；默认 0 不改变当前验证结果。
