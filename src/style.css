@@ -67,6 +67,7 @@ canvas {
 .section-heading h2 { margin: 0; color: #263349; font-size: 14px; font-weight: 700; }
 .section-heading > span { color: #94a0b1; font-size: 11px; }
 .pose-section { margin: 0; }
+.action-subheading { margin: 16px 0 9px; padding-top: 13px; border-top: 1px solid #edf0f4; color: #69778d; font-size: 12px; font-weight: 650; }
 #reset-all { display: flex; align-items: center; justify-content: center; width: 100%; margin: 0 0 12px; padding: 11px 13px; border: 1px solid #c8d8f2; border-radius: 10px; background: #eaf2ff; color: #1d4ed8; font: inherit; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
 #reset-all:hover:not(:disabled) { background: #dceaff; border-color: #91b4ed; transform: translateY(-1px); }
 #reset-all:disabled { opacity: 0.5; cursor: default; }
@@ -120,8 +121,9 @@ canvas {
 #gait-status { margin: 9px 1px; font-size: 11px; line-height: 1.5; }
 #restore-motion { width: 100%; padding: 8px; border: 1px solid #dbe4f0; border-radius: 8px; background: #f8fafc; color: #42526b; font-size: 12px; cursor: pointer; }
 #restore-motion:disabled { opacity: 0.45; cursor: default; }
-.gait-mode-label { display: block; margin: 0 0 5px; color: #7b8799; font-size: 11px; }
-#gait-mode { width: 100%; box-sizing: border-box; padding: 9px 10px; margin-bottom: 11px; border: 1px solid #e0e6ee; border-radius: 8px; background: #fbfcfe; color: #334155; font: inherit; font-size: 12px; }
+.gait-section #oscillator-panel { display: block; }
+#oscillator-gait-buttons { margin: 10px 0 14px; }
+#oscillator-gait-buttons button { min-height: 36px; font-size: 12px; }
 .oscillator-hint, #oscillator-message { font-size: 12px; line-height: 1.6; }
 #oscillator-order { display: block; overflow-wrap: anywhere; margin-top: 4px; }
 .oscillator-transport, .oscillator-files { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
