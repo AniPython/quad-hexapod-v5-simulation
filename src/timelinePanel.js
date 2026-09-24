@@ -1,4 +1,22 @@
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
+function escapeHTML(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function highlightJSON(json) {
+  const tokenPattern = /("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b/g;
+  let result = '';
+  let cursor = 0;
+  for (const match of json.matchAll(tokenPattern)) {
+    result += escapeHTML(json.slice(cursor, match.index));
+    const token = match[0];
+    const className = match[2] ? 'json-key' : match[1] ? 'json-string' : match[3] ? 'json-number' : 'json-literal';
+    result += `<span class="${className}">${escapeHTML(token)}</span>`;
+    cursor = match.index + token.length;
+  }
+  return result + escapeHTML(json.slice(cursor));
+}
+
 export function createTimelinePanel() {
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
@@ -15,9 +33,16 @@ export function createTimelinePanel() {
   const ticks = panel.querySelector('#timeline-ticks');
   const readout = panel.querySelector('#timeline-readout');
   const message = panel.querySelector('#timeline-message');
-  const save = panel.querySelector('#save-motion');
-  const load = panel.querySelector('#load-motion');
-  const file = panel.querySelector('#motion-file');
+  const save = document.querySelector('#save-motion');
+  const load = document.querySelector('#load-motion');
+  const file = document.querySelector('#motion-file');
+  const sampleOpen = document.querySelector('#motion-sample-open');
+  const samplePanel = document.querySelector('#motion-sample-panel');
+  const sampleCode = document.querySelector('#motion-sample-code');
+  const sampleStatus = document.querySelector('#motion-sample-status');
+  const sampleCopy = document.querySelector('#motion-sample-copy');
+  const sampleClose = document.querySelector('#motion-sample-close');
+  const sampleHandle = document.querySelector('#motion-sample-drag-handle');
   const listeners = new AbortController();
   let timeline = null;
   let markerSignature = '';
@@ -131,6 +156,52 @@ export function createTimelinePanel() {
     message.textContent = '已导出动作 JSON。刷新页面前请保存动作。';
   }));
   listen(load, 'click', () => { if (timeline) file.click(); });
+  listen(sampleOpen, 'click', () => {
+    if (!timeline) return;
+    sampleCode.innerHTML = highlightJSON(timeline.exportJSON());
+    sampleStatus.textContent = '';
+    samplePanel.hidden = false;
+    samplePanel.focus({ preventScroll: true });
+  });
+  listen(sampleClose, 'click', () => { samplePanel.hidden = true; });
+  listen(sampleCopy, 'click', async () => {
+    const json = sampleCode.textContent;
+    try {
+      await navigator.clipboard.writeText(json);
+      sampleStatus.textContent = '已复制JSON内容';
+    } catch {
+      const temporary = document.createElement('textarea');
+      temporary.value = json;
+      temporary.style.position = 'fixed';
+      temporary.style.opacity = '0';
+      document.body.append(temporary);
+      temporary.select();
+      const copied = document.execCommand('copy');
+      temporary.remove();
+      sampleStatus.textContent = copied ? '已复制JSON内容' : '复制失败，请选择代码后手动复制。';
+    }
+  });
+  listen(sampleHandle, 'pointerdown', (event) => {
+    if (event.target.closest('button') || event.button !== 0) return;
+    const rect = samplePanel.getBoundingClientRect();
+    const offsetX = event.clientX - rect.left;
+    const offsetY = event.clientY - rect.top;
+    sampleHandle.setPointerCapture(event.pointerId);
+    const move = (moveEvent) => {
+      samplePanel.style.left = `${Math.max(0, Math.min(window.innerWidth - samplePanel.offsetWidth, moveEvent.clientX - offsetX))}px`;
+      samplePanel.style.top = `${Math.max(0, Math.min(window.innerHeight - samplePanel.offsetHeight, moveEvent.clientY - offsetY))}px`;
+      samplePanel.style.right = 'auto';
+      samplePanel.style.bottom = 'auto';
+    };
+    const end = () => {
+      sampleHandle.removeEventListener('pointermove', move);
+      sampleHandle.removeEventListener('pointerup', end);
+      sampleHandle.removeEventListener('pointercancel', end);
+    };
+    sampleHandle.addEventListener('pointermove', move);
+    sampleHandle.addEventListener('pointerup', end, { once: true });
+    sampleHandle.addEventListener('pointercancel', end, { once: true });
+  });
   listen(file, 'change', async () => {
     const selected = file.files[0];
     if (!selected || !timeline) return;
@@ -151,6 +222,7 @@ export function createTimelinePanel() {
 
   function fail(text) {
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
+    [save, load, sampleOpen].forEach((control) => { control.disabled = true; });
     message.textContent = text;
   }
   fail('正在加载机器人…');
@@ -158,6 +230,8 @@ export function createTimelinePanel() {
     connect(nextTimeline) {
       timeline = nextTimeline;
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
+      load.disabled = false;
+      sampleOpen.disabled = false;
       message.textContent = '先调整姿态，再添加关键帧。至少两帧可播放；保存动作可导出 JSON。';
       render();
     },

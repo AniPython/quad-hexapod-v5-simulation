@@ -54,7 +54,7 @@ const servoPanel = createServoPanel({
   onPoseSelected: (angles, id, label) => {
     if (!timeline) return;
     gaitPanel.resetToDefaultMode();
-    timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }] });
+    timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }], name: label });
     timelinePanel.render(timeline.getState());
     document.querySelector('#gait-status').textContent = `单帧姿态「${label}」已写入时间轴。`;
   },
@@ -84,7 +84,7 @@ function resetSceneToOrigin() {
   timeline?.replaceAction({ keyframes: [{
     time: 0,
     servos: Object.fromEntries(Object.keys(robotConfig).map((name) => [name, 90])),
-  }] });
+  }], name: '趴下' });
   simulation?.reset();
   if (simulation) {
     const angles = simulation.controller.resetAllAngles();

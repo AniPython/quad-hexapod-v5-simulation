@@ -77,7 +77,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       mode = 'keyframes';
       // 第一次打开步态时备份原动作，切换四种步态不会覆盖这份备份。
       if (!backup) backup = { json: timeline.exportJSON(), state: timeline.getState(), angles: controller.getServoAngles() };
-      timeline.replaceAction(createPhysicalTripodGait(button.dataset.gait));
+      timeline.replaceAction({ ...createPhysicalTripodGait(button.dataset.gait), name: button.textContent });
       timeline.setLoop(true);
       timeline.play();
     } catch (error) { message.textContent = error.message; }

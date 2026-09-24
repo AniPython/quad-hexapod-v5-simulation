@@ -53,11 +53,12 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
   let loop = false;
   let speed = 1;
   let rootMotion = null;
+  let actionName = '未命名动作';
   let cycles = 0;
   const duration = () => keyframes.at(-1)?.time ?? 0;
 
   function getState() {
-    return { time, duration: duration(), status, loop, speed, cycles, rootMotion: rootMotion ? { ...rootMotion } : null,
+    return { time, duration: duration(), status, loop, speed, cycles, name: actionName, rootMotion: rootMotion ? { ...rootMotion } : null,
       keyframes: keyframes.map((frame) => ({ time: frame.time, servos: { ...frame.servos } })),
     };
   }
@@ -98,8 +99,9 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     applyCurrentPose();
     emit('frames');
   }
-  function replaceAction({ keyframes: frames, rootMotion: movement = null }) {
+  function replaceAction({ keyframes: frames, rootMotion: movement = null, name = actionName }) {
     const validated = validateKeyframes(frames);
+    if (typeof name !== 'string' || !name.trim()) throw new Error('动作名称必须是非空文本');
     if (movement !== null && (!movement || typeof movement !== 'object'
       || typeof movement.distancePerCycle !== 'number' || !Number.isFinite(movement.distancePerCycle)
       || typeof movement.turnPerCycle !== 'number' || !Number.isFinite(movement.turnPerCycle)
@@ -109,6 +111,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     }
     // 全部校验通过后才替换，载入坏文件不会丢失已有动作。
     keyframes = validated;
+    actionName = name.trim();
     rootMotion = movement ? { distancePerCycle: movement.distancePerCycle, turnPerCycle: movement.turnPerCycle,
       ...(Object.hasOwn(movement, 'lateralPerCycle') ? { lateralPerCycle: movement.lateralPerCycle } : {}) } : null;
     time = 0;
@@ -172,7 +175,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ version: 3, angleSpace, modelCalibration, keyframes: getState().keyframes,
+    return JSON.stringify({ version: 3, angleSpace, modelCalibration, name: actionName, keyframes: getState().keyframes,
       ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
     }, null, 2);
   }
@@ -193,7 +196,8 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
       catch (error) { throw new Error(`旧动作换算到新版趴下零位后超出范围，请调整角度：${error.message}`); }
     }
     replaceAction({ keyframes: converted,
-    rootMotion: data.rootMotion ?? null });
+    rootMotion: data.rootMotion ?? null,
+    name: data.name ?? '未命名动作' });
   }
   return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
 }
