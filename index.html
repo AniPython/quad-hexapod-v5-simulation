@@ -40,9 +40,11 @@
         <div class="motion-files custom-motion-files">
           <button id="load-motion" type="button" disabled>载入动作</button>
           <button id="save-motion" type="button" disabled>保存动作</button>
+          <button id="remove-loaded-motion" type="button" disabled>移除动作</button>
           <button id="motion-sample-open" type="button" disabled>动作样例</button>
           <input id="motion-file" type="file" accept=".json,application/json" hidden />
         </div>
+        <button id="loaded-motion-play" class="loaded-motion-play" type="button" disabled>未载入动作</button>
       </section>
       <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
       <section class="gait-section panel-section" aria-labelledby="gait-title">

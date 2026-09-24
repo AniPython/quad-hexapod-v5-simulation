@@ -255,7 +255,11 @@ loader.load(
           onBeforeApply: () => { oscillator?.pause(); gaitPanel.setMode('keyframes'); },
           onPose: (angles) => servoPanel.syncAngles(angles),
           // 身体位移由接触力求解；旧 JSON 的 rootMotion 仅保留，不再强制移动模型。
-          onChange: (state) => { timelinePanel.render(state); gaitPanel.render(state); },
+          onChange: (state, reason) => {
+            timelinePanel.render(state);
+            if (reason !== 'tick') timelinePanel.refreshSample();
+            gaitPanel.render(state);
+          },
         });
         timelinePanel.connect(timeline);
         oscillator = createOscillator(servoController, {

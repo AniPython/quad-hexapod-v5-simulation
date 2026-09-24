@@ -43,10 +43,22 @@ export function createTimelinePanel() {
   const sampleCopy = document.querySelector('#motion-sample-copy');
   const sampleClose = document.querySelector('#motion-sample-close');
   const sampleHandle = document.querySelector('#motion-sample-drag-handle');
+  const loadedMotionPlay = document.querySelector('#loaded-motion-play');
+  const removeLoadedMotion = document.querySelector('#remove-loaded-motion');
   const listeners = new AbortController();
   let timeline = null;
   let markerSignature = '';
   let disposed = false;
+  let loadedAction = null;
+  let sampleJSON = '';
+
+  function refreshSample() {
+    if (!timeline || samplePanel.hidden) return;
+    const json = timeline.exportJSON();
+    if (json === sampleJSON) return;
+    sampleJSON = json;
+    sampleCode.innerHTML = highlightJSON(json);
+  }
 
   function validDraftTime() {
     const value = Number(draftTime.value);
@@ -156,11 +168,29 @@ export function createTimelinePanel() {
     message.textContent = '已导出动作 JSON。刷新页面前请保存动作。';
   }));
   listen(load, 'click', () => { if (timeline) file.click(); });
+  listen(loadedMotionPlay, 'click', () => action(() => {
+    if (!loadedAction) return;
+    timeline.importJSON(JSON.stringify(loadedAction));
+    if (!timeline.play()) timeline.seek(0);
+  }));
+  listen(removeLoadedMotion, 'click', () => {
+    if (loadedAction && timeline) {
+      const currentAction = JSON.parse(timeline.exportJSON());
+      const sameAction = JSON.stringify(currentAction) === JSON.stringify(loadedAction);
+      if (sameAction) timeline.replaceAction({ keyframes: [], name: '未命名动作' });
+    }
+    loadedAction = null;
+    loadedMotionPlay.textContent = '未载入动作';
+    loadedMotionPlay.disabled = true;
+    loadedMotionPlay.removeAttribute('title');
+    removeLoadedMotion.disabled = true;
+    message.textContent = '已移除载入动作。';
+  });
   listen(sampleOpen, 'click', () => {
     if (!timeline) return;
-    sampleCode.innerHTML = highlightJSON(timeline.exportJSON());
     sampleStatus.textContent = '';
     samplePanel.hidden = false;
+    refreshSample();
     samplePanel.focus({ preventScroll: true });
   });
   listen(sampleClose, 'click', () => { samplePanel.hidden = true; });
@@ -209,7 +239,17 @@ export function createTimelinePanel() {
     try {
       const json = await selected.text();
       if (disposed) return;
+      const source = JSON.parse(json);
+      if (!Array.isArray(source.keyframes) || source.keyframes.length === 0) {
+        throw new Error('动作文件没有可播放的关键帧');
+      }
       timeline.importJSON(json);
+      const imported = JSON.parse(timeline.exportJSON());
+      loadedAction = imported;
+      loadedMotionPlay.textContent = imported.name;
+      loadedMotionPlay.disabled = false;
+      loadedMotionPlay.title = `播放已载入动作：${imported.name}`;
+      removeLoadedMotion.disabled = false;
       draftTime.value = String(timeline.getState().duration + 500);
       render();
       message.textContent = `已载入 ${timeline.getState().keyframes.length} 个关键帧。`;
@@ -223,6 +263,8 @@ export function createTimelinePanel() {
   function fail(text) {
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
     [save, load, sampleOpen].forEach((control) => { control.disabled = true; });
+    loadedMotionPlay.disabled = true;
+    removeLoadedMotion.disabled = true;
     message.textContent = text;
   }
   fail('正在加载机器人…');
@@ -232,10 +274,12 @@ export function createTimelinePanel() {
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
       load.disabled = false;
       sampleOpen.disabled = false;
+      loadedMotionPlay.disabled = !loadedAction;
+      removeLoadedMotion.disabled = !loadedAction;
       message.textContent = '先调整姿态，再添加关键帧。至少两帧可播放；保存动作可导出 JSON。';
       render();
     },
-    render, fail,
+    render, refreshSample, fail,
     dispose() {
       disposed = true;
       listeners.abort();
