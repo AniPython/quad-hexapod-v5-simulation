@@ -51,11 +51,12 @@ const gaitPanel = createGaitPanel({
 const servoPanel = createServoPanel({
   onBeforeEdit: pausePlayers,
   onResetAll: resetSceneToOrigin,
-  onPoseSelected: (angles) => {
+  onPoseSelected: (angles, id, label) => {
     if (!timeline) return;
     gaitPanel.resetToDefaultMode();
     timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }] });
     timelinePanel.render(timeline.getState());
+    document.querySelector('#gait-status').textContent = `单帧姿态「${label}」已写入时间轴。`;
   },
 });
 

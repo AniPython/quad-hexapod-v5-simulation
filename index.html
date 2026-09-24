@@ -27,18 +27,18 @@
       </section>
       <section class="panel-section pose-section" aria-labelledby="pose-title">
         <div class="section-heading"><h2 id="pose-title">关键帧动作</h2><span>姿态与步态</span></div>
+        <h3 class="action-subheading">单帧姿态</h3>
         <div id="pose-buttons" class="pose-buttons"></div>
-        <h3 class="action-subheading">三角步态</h3>
+        <h3 class="action-subheading">多帧动作</h3>
         <div id="gait-buttons" class="pose-buttons"></div>
         <p id="gait-status" class="panel-status" role="status">机器人加载后可使用步态。</p>
-        <button id="restore-motion" type="button" disabled>恢复进入步态前的动作</button>
       </section>
       <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
       <section class="gait-section panel-section" aria-labelledby="gait-title">
         <div class="section-heading"><h2 id="gait-title">步态动作(振荡器)</h2><span>周期运动</span></div>
+        <div id="oscillator-gait-buttons" class="pose-buttons"></div>
         <section id="oscillator-panel" aria-label="振荡器参数与播放">
           <p class="oscillator-hint">电机目标 · 独立周期 · 暂停后继续保持目标</p>
-          <div id="oscillator-gait-buttons" class="pose-buttons"></div>
           <div class="oscillator-transport">
             <button id="oscillator-play" type="button" disabled>播放</button>
             <button id="oscillator-pause" type="button" disabled>暂停</button>

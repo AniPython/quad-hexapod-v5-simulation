@@ -183,7 +183,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose(id);
       status.textContent = `目标姿态：${button.textContent}`;
-      onPoseSelected(angles, id);
+      onPoseSelected(angles, id, button.textContent);
     } catch (error) {
       fail('姿态切换失败，请查看控制台。');
       console.error(error);

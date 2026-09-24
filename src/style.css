@@ -123,7 +123,6 @@ canvas {
 #restore-motion:disabled { opacity: 0.45; cursor: default; }
 .gait-section #oscillator-panel { display: block; }
 #oscillator-gait-buttons { margin: 10px 0 14px; }
-#oscillator-gait-buttons button { min-height: 36px; font-size: 12px; }
 .oscillator-hint, #oscillator-message { font-size: 12px; line-height: 1.6; }
 #oscillator-order { display: block; overflow-wrap: anywhere; margin-top: 4px; }
 .oscillator-transport, .oscillator-files { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }

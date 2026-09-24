@@ -5,7 +5,6 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
   const container = document.querySelector('#gait-buttons');
   const oscillatorContainer = document.querySelector('#oscillator-gait-buttons');
   const message = document.querySelector('#gait-status');
-  const restore = document.querySelector('#restore-motion');
   let mode = 'keyframes';
   const listeners = new AbortController();
   let timeline = null;
@@ -66,7 +65,6 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
   }
   function resetToDefaultMode() {
     backup = null;
-    restore.disabled = true;
     mode = 'keyframes';
     buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
     message.textContent = '已退出步态，机器人回到初始姿态。';
@@ -82,7 +80,6 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       timeline.replaceAction(createPhysicalTripodGait(button.dataset.gait));
       timeline.setLoop(true);
       timeline.play();
-      restore.disabled = false;
     } catch (error) { message.textContent = error.message; }
   }, { signal: listeners.signal });
   oscillatorContainer.addEventListener('click', (event) => {
@@ -91,19 +88,6 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
     onModeChange();
     mode = 'oscillator';
     onOscillatorPreset(button.dataset.oscillatorGait);
-  }, { signal: listeners.signal });
-  restore.addEventListener('click', () => {
-    if (!timeline || !backup) return;
-    try {
-      timeline.importJSON(backup.json);
-      timeline.setSpeed(backup.state.speed);
-      timeline.setLoop(backup.state.loop);
-      timeline.seek(backup.state.time);
-      showRestoredPose(controller.applyPose(backup.angles));
-      backup = null;
-      restore.disabled = true;
-      message.textContent = '原动作已恢复，可通过时间轴继续播放。';
-    } catch (error) { message.textContent = error.message; }
   }, { signal: listeners.signal });
   return {
     connect(nextTimeline, nextController, onRestorePose) {
@@ -118,7 +102,6 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
     fail() {
       buttons.forEach((button) => { button.disabled = true; });
       oscillatorContainer.querySelectorAll('button').forEach((button) => { button.disabled = true; });
-      restore.disabled = true;
       message.textContent = '机器人加载后可使用步态。';
     },
     dispose() { listeners.abort(); timeline = null; controller = null; backup = null; },
