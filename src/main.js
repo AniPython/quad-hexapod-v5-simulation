@@ -60,7 +60,25 @@ const servoPanel = createServoPanel({
   },
 });
 
+const actionModeButtons = [...document.querySelectorAll('[data-action-mode]')];
+const keyframeActionPanel = document.querySelector('.pose-section');
+const oscillatorActionPanel = document.querySelector('.gait-section');
+const servoStatus = document.querySelector('#servo-status');
+function setActionMode(mode, pause = true) {
+  if (pause) pausePlayers();
+  const keyframesActive = mode === 'keyframes';
+  gaitPanel.setMode(keyframesActive ? 'keyframes' : 'oscillator');
+  keyframeActionPanel.hidden = !keyframesActive;
+  servoStatus.hidden = !keyframesActive;
+  oscillatorActionPanel.hidden = keyframesActive;
+  document.querySelector('#timeline-panel').hidden = !keyframesActive;
+  actionModeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.actionMode === mode)));
+}
+actionModeButtons.forEach((button) => button.addEventListener('click', () => setActionMode(button.dataset.actionMode)));
+setActionMode('keyframes', false);
+
 function resetSceneToOrigin() {
+  setActionMode('keyframes');
   pausePlayers();
   gaitPanel.resetToDefaultMode();
   timeline?.replaceAction({ keyframes: [{

@@ -63,6 +63,11 @@ canvas {
 .panel-description { margin: 5px 0 0; font-size: 12px; line-height: 1.55; color: #758196; }
 .panel-section { padding: 15px; border: 1px solid #e5eaf1; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgb(15 23 42 / 3%); }
 .servo-panel > .panel-section { margin-block: 0 12px; }
+.action-mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0 0 12px; padding: 4px; border: 1px solid #e3e9f1; border-radius: 11px; background: #edf1f6; }
+.action-mode-switch button { min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: #738096; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: color .15s, background .15s, box-shadow .15s; }
+.action-mode-switch button[aria-pressed="true"] { background: #fff; color: #2457a6; box-shadow: 0 1px 4px rgb(15 23 42 / 10%); }
+.action-mode-switch button:hover:not([aria-pressed="true"]) { color: #34445e; background: rgb(255 255 255 / 55%); }
+.action-mode-switch button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .section-heading h2 { margin: 0; color: #263349; font-size: 14px; font-weight: 700; }
 .section-heading > span { color: #94a0b1; font-size: 11px; }

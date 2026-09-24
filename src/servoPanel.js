@@ -172,6 +172,10 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   function markPose(activeId = null) {
     poseButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === activeId)));
   }
+  function matchingPoseId(angles) {
+    return poseOptions.find(({ id }) => Object.keys(robotConfig).every((name) =>
+      Math.abs(angles[name] - poses[id][name]) < 0.01))?.id ?? null;
+  }
   function onPose(event) {
     const button = event.target.closest('button[data-pose]');
     if (!button || !controller || button.disabled) return;
@@ -241,7 +245,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     },
     syncAngles(angles, label = '时间轴电机目标') {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
-      markPose(Object.values(angles).every(angle => angle === 90) ? 'lieDown' : null);
+      markPose(matchingPoseId(angles));
       status.textContent = label;
     },
     fail,
