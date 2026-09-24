@@ -2,7 +2,7 @@ import { robotConfig, servoGroups } from './robotConfig.js';
 import { poses, poseOptions } from './poses.js';
 
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
-export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {} } = {}) {
+export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {}, onPoseSelected = () => {} } = {}) {
   const container = document.querySelector('#servo-groups');
   const reset = document.querySelector('#reset-all');
   const status = document.querySelector('#servo-status');
@@ -183,6 +183,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose(id);
       status.textContent = `目标姿态：${button.textContent}`;
+      onPoseSelected(angles, id);
     } catch (error) {
       fail('姿态切换失败，请查看控制台。');
       console.error(error);

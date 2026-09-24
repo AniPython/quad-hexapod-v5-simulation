@@ -48,7 +48,16 @@ const gaitPanel = createGaitPanel({
   onOscillatorPreset: (id) => oscillatorPanel.startPreset(id),
   onModeChange: pausePlayers,
 });
-const servoPanel = createServoPanel({ onBeforeEdit: pausePlayers, onResetAll: resetSceneToOrigin });
+const servoPanel = createServoPanel({
+  onBeforeEdit: pausePlayers,
+  onResetAll: resetSceneToOrigin,
+  onPoseSelected: (angles) => {
+    if (!timeline) return;
+    gaitPanel.resetToDefaultMode();
+    timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }] });
+    timelinePanel.render(timeline.getState());
+  },
+});
 
 function resetSceneToOrigin() {
   pausePlayers();
