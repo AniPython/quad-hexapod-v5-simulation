@@ -41,18 +41,20 @@ function toggleColliders() {
   collisionButton.textContent = visible ? '隐藏碰撞体' : '显示碰撞体';
 }
 collisionButton.addEventListener('click', toggleColliders);
-const timelinePanel = createTimelinePanel();
+let servoPanel = null;
+const timelinePanel = createTimelinePanel({ onEditModeChange: (editable) => servoPanel?.setEditable(editable) });
 const oscillatorPanel = createOscillatorPanel();
 function pausePlayers() { timeline?.pause(); oscillator?.pause(); }
 const gaitPanel = createGaitPanel({
   onOscillatorPreset: (id) => oscillatorPanel.startPreset(id),
   onModeChange: pausePlayers,
 });
-const servoPanel = createServoPanel({
+servoPanel = createServoPanel({
   onBeforeEdit: pausePlayers,
   onResetAll: resetSceneToOrigin,
   onPoseSelected: (angles, id, label) => {
     if (!timeline) return;
+    timelinePanel.setEditMode(false);
     gaitPanel.resetToDefaultMode();
     timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }], name: label });
     timelinePanel.render(timeline.getState());
@@ -79,6 +81,7 @@ setActionMode('keyframes', false);
 
 function resetSceneToOrigin() {
   setActionMode('keyframes');
+  timelinePanel.setEditMode(false);
   pausePlayers();
   gaitPanel.resetToDefaultMode();
   timeline?.replaceAction({ keyframes: [{

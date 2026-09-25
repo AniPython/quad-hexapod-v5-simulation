@@ -139,7 +139,6 @@ canvas {
 .timeline-toolbar, .timeline-controls, .transport-controls, .keyframe-controls, .motion-files { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .timeline-toolbar { justify-content: space-between; }
 .timeline-toolbar h2 { margin: 0; font-size: 16px; color: #273444; }
-#timeline-readout { font-variant-numeric: tabular-nums; }
 #timeline-panel button, #timeline-panel select, #keyframe-time { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 5px; padding: 6px 8px; font: inherit; }
 #timeline-panel button { cursor: pointer; }
 #timeline-panel button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
@@ -222,10 +221,14 @@ canvas {
 #timeline-panel .motion-files button { min-height: 32px; border-radius: 8px; padding: 6px 10px; font-weight: 600; }
 #timeline-panel .servo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 #timeline-panel .servo-grid .servo-row { padding: 6px 7px; border-color: #e5eaf1; background: #f8fafc; }
-#timeline-panel .timeline-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 14px; }
-#timeline-panel .timeline-section-heading h3 { margin: 0; color: #263349; font-size: 13px; }
-#timeline-readout { color: #64748b; font-size: 11px; }
-#timeline-panel #motion-description { box-sizing: border-box; width: min(100%, 420px); margin: 8px 0 0 6px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
+#timeline-panel .motion-metadata { display: grid; flex: 1 1 400px; grid-template-columns: auto minmax(90px, .8fr) auto minmax(130px, 1.4fr); align-items: center; gap: 6px; min-width: 280px; }
+#timeline-panel .motion-metadata label { color: #64748b; white-space: nowrap; }
+#timeline-panel .motion-metadata input { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
+#timeline-panel .motion-metadata input:disabled { opacity: .55; }
+.edit-mode-switch { display: flex; flex: none; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; }
+.edit-mode-switch label { display: inline-flex; align-items: center; gap: 4px; color: #526176; white-space: nowrap; cursor: pointer; }
+.edit-mode-switch input { width: 15px; height: 15px; margin: 0; accent-color: #2563eb; cursor: pointer; }
+.edit-mode-switch input:disabled, .edit-mode-switch label:has(input:disabled) { cursor: default; }
 #timeline-panel .timeline-track { margin-top: 10px; }
 #timeline-panel .timeline-controls { padding-top: 6px; border-top: 1px solid #e7ebf0; }
 @media (max-width: 760px) { #timeline-panel { padding: 12px; } }

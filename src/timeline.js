@@ -167,6 +167,11 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     description = value;
     emit('metadata');
   }
+  function setName(value) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error('动作名称不能为空');
+    actionName = value.trim();
+    emit('metadata');
+  }
   function tick(deltaMs) {
     if (typeof deltaMs !== 'number' || !Number.isFinite(deltaMs) || deltaMs < 0) {
       throw new Error('播放时间增量必须是非负毫秒数');
@@ -211,5 +216,5 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     rootMotion: data.rootMotion ?? null,
     name: data.name ?? '未命名动作', description: data.description ?? '' });
   }
-  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setName, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
 }

@@ -10,6 +10,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   const poseButtons = new Map();
   const rows = new Map();
   let controller = null;
+  let editable = false;
   poseContainer.replaceChildren();
   for (const option of poseOptions) {
     const button = document.createElement('button');
@@ -97,7 +98,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   }
   function onLinkClick(event) {
     const button = event.target.closest('.servo-link-button');
-    if (!button) return;
+    if (!button || !editable) return;
     const { servo: name, linkMode: mode } = button.dataset;
     const pair = pairedServo(name);
     const current = linkModes.get(name);
@@ -123,7 +124,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   }
   function onResetOne(event) {
     const button = event.target.closest('.servo-reset-button');
-    if (!button || !controller) return;
+    if (!button || !controller || !editable) return;
     const { servo: name } = button.dataset;
     try {
       onBeforeEdit();
@@ -182,7 +183,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   }
   function onInput(event) {
     const name = event.target.dataset.servo;
-    if (!rows.has(name) || !controller) return;
+    if (!rows.has(name) || !controller || !editable) return;
     try {
       onBeforeEdit();
       const angle = controller.setServoAngle(name, Math.round(Number(event.target.value)));
@@ -201,7 +202,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     }
   }
   function onReset() {
-    if (!controller) return;
+    if (!controller || !editable) return;
     try {
       onBeforeEdit();
       Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
@@ -223,9 +224,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     connect(nextController) {
       controller = nextController;
       Object.entries(controller.getServoAngles()).forEach(([name, angle]) => showAngle(name, angle));
-      rows.forEach(({ slider }) => { slider.disabled = false; });
-      container.querySelectorAll('.servo-reset-button').forEach((button) => { button.disabled = false; });
-      reset.disabled = false;
+      this.setEditable(editable);
       poseButtons.forEach((button) => { button.disabled = false; });
       markPose('lieDown');
       status.textContent = '初始趴下姿态 · 全部目标 90°';
@@ -234,6 +233,15 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
       markPose(matchingPoseId(angles));
       status.textContent = label;
+    },
+    setEditable(value) {
+      editable = Boolean(value);
+      const controlsEnabled = Boolean(controller) && editable;
+      rows.forEach(({ slider }) => { slider.disabled = !controlsEnabled; });
+      container.querySelectorAll('.servo-reset-button, .servo-link-button').forEach((button) => {
+        button.disabled = !controlsEnabled;
+      });
+      reset.disabled = !controlsEnabled;
     },
     fail,
     syncActualAngles(angles) {

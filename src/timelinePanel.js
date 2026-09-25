@@ -17,7 +17,7 @@ function highlightJSON(json) {
   return result + escapeHTML(json.slice(cursor));
 }
 
-export function createTimelinePanel() {
+export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
   const draftName = panel.querySelector('#keyframe-name');
@@ -34,7 +34,6 @@ export function createTimelinePanel() {
   const markers = panel.querySelector('#timeline-markers');
   const cursor = panel.querySelector('#timeline-cursor');
   const ticks = panel.querySelector('#timeline-ticks');
-  const readout = panel.querySelector('#timeline-readout');
   const message = panel.querySelector('#timeline-message');
   const save = document.querySelector('#save-motion');
   const load = document.querySelector('#load-motion');
@@ -46,12 +45,28 @@ export function createTimelinePanel() {
   const sampleCopy = document.querySelector('#motion-sample-copy');
   const sampleClose = document.querySelector('#motion-sample-close');
   const descriptionInput = document.querySelector('#motion-description');
+  const nameInput = document.querySelector('#motion-name');
+  const editModeRadios = [...panel.querySelectorAll('[name="motion-edit-mode"]')];
   const sampleHandle = document.querySelector('#motion-sample-drag-handle');
   const listeners = new AbortController();
   let timeline = null;
   let markerSignature = '';
   let disposed = false;
   let sampleJSON = '';
+  let editable = false;
+
+  function setEditMode(nextEditable) {
+    editable = Boolean(nextEditable);
+    editModeRadios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
+    nameInput.disabled = !editable;
+    descriptionInput.disabled = !editable;
+    draftTime.disabled = !editable;
+    draftName.disabled = !editable;
+    add.disabled = !editable || add.disabled;
+    remove.disabled = !editable || remove.disabled;
+    onEditModeChange(editable);
+    render();
+  }
 
   function refreshSample() {
     if (!timeline || samplePanel.hidden) return;
@@ -70,6 +85,7 @@ export function createTimelinePanel() {
   }
   function render(state = timeline?.getState()) {
     if (!timeline || !state) return;
+    if (document.activeElement !== nameInput) nameInput.value = state.name;
     const { time, duration, keyframes, status } = state;
     const displayEnd = Math.max(1500, Math.ceil(duration / 500) * 500);
     const signature = `${displayEnd}:${keyframes.map((frame) => `${frame.time}:${frame.name ?? ''}`).join(',')}`;
@@ -101,8 +117,6 @@ export function createTimelinePanel() {
     scrub.value = String(time);
     scrub.disabled = keyframes.length === 0;
     scrub.setAttribute('aria-valuetext', `${Math.round(time)} 毫秒`);
-    const labels = { stopped: '已停止', paused: '已暂停', playing: '播放中', finished: '已结束' };
-    readout.value = `${Math.round(time)} / ${duration}ms · ${labels[status]}`;
     play.disabled = keyframes.length < 2 || status === 'playing';
     pause.disabled = status !== 'playing';
     stop.disabled = keyframes.length === 0;
@@ -115,8 +129,8 @@ export function createTimelinePanel() {
     try { at = validDraftTime(); } catch { /* 输入过程中允许暂时留空。 */ }
     const exists = keyframes.some((frame) => frame.time === at);
     add.textContent = exists ? '更新关键帧' : '添加关键帧';
-    add.disabled = at === null;
-    remove.disabled = !exists;
+    add.disabled = !editable || at === null;
+    remove.disabled = !editable || !exists;
   }
   function action(fn) {
     if (!timeline) return;
@@ -127,7 +141,19 @@ export function createTimelinePanel() {
     element.addEventListener(event, fn, { signal: listeners.signal });
   }
   listen(draftTime, 'input', () => render());
+  editModeRadios.forEach((radio) => listen(radio, 'change', () => {
+    if (radio.checked) setEditMode(radio.value === 'editable');
+  }));
   listen(descriptionInput, 'input', () => action(() => timeline.setDescription(descriptionInput.value)));
+  listen(nameInput, 'input', () => {
+    if (nameInput.value.trim()) action(() => timeline.setName(nameInput.value));
+  });
+  listen(nameInput, 'change', () => {
+    if (!nameInput.value.trim()) {
+      nameInput.value = timeline?.getState().name ?? '';
+      message.textContent = '动作名称不能为空。';
+    } else nameInput.value = timeline?.getState().name ?? nameInput.value.trim();
+  });
   listen(add, 'click', () => action(() => {
     const at = validDraftTime();
     timeline.addKeyframe(at, undefined, draftName.value);
@@ -147,7 +173,9 @@ export function createTimelinePanel() {
     draftTime.value = button.dataset.time;
     draftName.value = timeline.getState().keyframes.find((frame) => frame.time === Number(button.dataset.time))?.name ?? '';
     timeline.seek(Number(button.dataset.time));
-    message.textContent = '已预览此帧。调整姿态后点击“更新关键帧”保存修改。';
+    message.textContent = editable
+      ? '已预览此帧。调整姿态后点击“更新关键帧”保存修改。'
+      : '只读预览此帧；切换到“编辑”后可修改姿态并更新关键帧。';
   }));
   listen(scrub, 'input', () => action(() => {
     timeline.seek(Number(scrub.value));
@@ -235,7 +263,9 @@ export function createTimelinePanel() {
       }
       timeline.importJSON(json);
       const imported = JSON.parse(timeline.exportJSON());
+      nameInput.value = imported.name;
       descriptionInput.value = imported.description ?? '';
+      setEditMode(false);
       draftTime.value = String(timeline.getState().duration + 500);
       render();
       message.textContent = `已载入「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧，可在时间轴预览或播放。`;
@@ -257,15 +287,18 @@ export function createTimelinePanel() {
     connect(nextTimeline) {
       timeline = nextTimeline;
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
+      editModeRadios.forEach((radio) => { radio.disabled = false; });
       actionPause.disabled = true;
       actionStop.disabled = timeline.getState().keyframes.length === 0;
       load.disabled = false;
       sampleOpen.disabled = false;
-      message.textContent = '先调整姿态，再添加关键帧。至少两帧可播放；保存动作可导出 JSON。';
+      message.textContent = '当前为只读状态，可预览和播放；切换到“编辑”后可调整姿态与关键帧。';
       descriptionInput.value = timeline.getState().description;
+      nameInput.value = timeline.getState().name;
+      setEditMode(false);
       render();
     },
-    render, refreshSample, fail,
+    render, refreshSample, fail, setEditMode,
     dispose() {
       disposed = true;
       listeners.abort();
