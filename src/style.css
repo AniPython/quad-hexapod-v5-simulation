@@ -97,19 +97,22 @@ canvas {
 .servo-reset-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .servo-reset-button:hover:not(:disabled) { background: #e2e8f0; color: #2563eb; }
 .servo-reset-button:disabled { opacity: .45; cursor: default; }
-#timeline-panel .servo-name-line { justify-content: flex-start; gap: 5px; min-height: 22px; padding-right: 42px; }
+#timeline-panel .servo-name-line { justify-content: flex-start; gap: 4px; min-height: 22px; padding-right: 88px; }
 #timeline-panel .servo-name-line label { min-width: 0; }
 #timeline-panel .servo-reset-button { box-sizing: border-box; width: 22px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; }
 #timeline-panel .servo-reset-button:hover:not(:disabled) { border: 0; background: #e8eef7; }
 #timeline-panel .servo-reset-button svg { display: block; width: 15px; height: 15px; }
+#timeline-panel .servo-name-line .servo-link-controls { display: flex; flex: none; gap: 3px; margin: 0; }
+#timeline-panel .servo-name-line .servo-link-button { min-width: 0; padding: 2px 4px; border-radius: 5px; font-size: 12px; line-height: 1.2; }
 .servo-grid .servo-row input { order: 2; min-width: 0; }
-.servo-grid .servo-row output { position: absolute; top: 7px; right: 8px; order: 1; margin: 0; color: #2563eb; font-size: 11px; font-variant-numeric: tabular-nums; }
-.servo-grid .servo-actual { order: 3; color: #64748b; font-size: 10px; }
+.servo-angle-readout { position: absolute; top: 7px; right: 8px; display: flex; align-items: baseline; gap: 2px; color: #2563eb; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.servo-angle-readout output { margin: 0; color: inherit; font: inherit; }
+.servo-grid .servo-actual { color: #64748b; font: inherit; }
 .servo-link-controls { order: 4; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 3px; }
 .servo-link-button { min-width: 0; padding: 3px 2px; border: 1px solid rgb(203 213 225 / 75%); border-radius: 6px; background: rgb(255 255 255 / 72%); color: #64748b; font: inherit; font-size: 10px; cursor: pointer; }
 .servo-link-button:hover { border-color: #60a5fa; color: #2563eb; }
-.servo-link-button[aria-pressed="true"] { border-color: #d97706; background: #facc15; color: #422006; box-shadow: 0 0 0 2px rgb(250 204 21 / 35%); font-weight: 700; }
-.servo-row[data-servo$="U"] .servo-link-button[aria-pressed="true"] { border-color: #15803d; background: #4ade80; color: #052e16; box-shadow: 0 0 0 2px rgb(74 222 128 / 38%); }
+.servo-link-button[aria-pressed="true"] { border-color: #d97706; background: #facc15; color: #422006; box-shadow: 0 0 0 2px rgb(250 204 21 / 55%); font-weight: 700; }
+.servo-row[data-servo$="U"] .servo-link-button[aria-pressed="true"] { border-color: #15803d; background: #4ade80; color: #052e16; box-shadow: 0 0 0 2px rgb(74 222 128 / 55%); }
 .servo-link-button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 .gait-section { margin-top: 0; padding-top: 15px; }
 .gait-section h2 { margin: 0; font-size: 14px; color: #263349; }
@@ -205,7 +208,6 @@ canvas {
   .panel-section { padding: 10px; border-radius: 11px; }
   .section-heading > span { display: none; }
 }
-.servo-actual { grid-column: 2 / -1; font-size: 11px; color: #64748b; }
 .keyframe-transport { display: flex; align-items: center; gap: 6px; }
 .keyframe-transport button { padding: 5px 9px; border: 1px solid #dbe3ed; border-radius: 7px; background: #f8fafc; color: #526176; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
 .keyframe-transport button:hover:not(:disabled) { border-color: #9bb9ed; background: #f1f6ff; color: #2457a6; }
@@ -218,8 +220,6 @@ canvas {
 .timeline-toolbar h2 { font-size: 17px; letter-spacing: -.02em; }
 .motion-files { gap: 6px; }
 #timeline-panel .motion-files button { min-height: 32px; border-radius: 8px; padding: 6px 10px; font-weight: 600; }
-#timeline-panel .motion-files #load-motion { border-color: #2563eb; background: #2563eb; color: #fff; }
-#timeline-panel .motion-files #load-motion:hover:not(:disabled) { background: #1d4ed8; }
 #timeline-panel .servo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 #timeline-panel .servo-grid .servo-row { padding: 6px 7px; border-color: #e5eaf1; background: #f8fafc; }
 #timeline-panel .timeline-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 14px; }

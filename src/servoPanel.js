@@ -32,12 +32,12 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       row.dataset.servo = name;
       const label = document.createElement('label');
       label.htmlFor = `${name.toLowerCase()}-angle`;
-      label.textContent = labelText;
+      label.textContent = `${labelText}(${name})`;
       const resetOne = document.createElement('button');
       resetOne.type = 'button';
       resetOne.className = 'servo-reset-button';
       resetOne.dataset.servo = name;
-      resetOne.setAttribute('aria-label', `${labelText}重置为 90 度`);
+      resetOne.setAttribute('aria-label', `${labelText}(${name})重置为 90 度`);
       resetOne.title = '重置为 90°';
       resetOne.disabled = true;
       resetOne.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg>';
@@ -50,17 +50,21 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       slider.value = String(config.home);
       slider.disabled = true;
       slider.dataset.servo = name;
-      slider.setAttribute('aria-label', `${labelText} ${name} 角度`);
+      slider.setAttribute('aria-label', `${labelText}(${name}) 角度`);
       slider.title = name.endsWith('U') ? '减小：向后摆；增大：向前摆' : '减小：向下压；增大：向上抬';
       const output = document.createElement('output');
       output.id = `${name.toLowerCase()}-angle-value`;
       output.htmlFor = slider.id;
       output.value = `${config.home}°`;
       output.title = '电机目标角度';
+      const angleReadout = document.createElement('span');
+      angleReadout.className = 'servo-angle-readout';
+      angleReadout.setAttribute('aria-label', '目标角度 / 实际角度');
       const actual = document.createElement('span');
       actual.className = 'servo-actual';
       actual.id = `${name.toLowerCase()}-actual`;
-      actual.textContent = '实际：—';
+      actual.textContent = ' / —';
+      angleReadout.append(output, actual);
       const linkControls = document.createElement('div');
       linkControls.className = 'servo-link-controls';
       for (const mode of ['sync', 'mirror']) {
@@ -76,8 +80,8 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       }
       const nameLine = document.createElement('div');
       nameLine.className = 'servo-name-line';
-      nameLine.append(label, resetOne);
-      row.append(nameLine, slider, output, actual, linkControls);
+      nameLine.append(label, resetOne, linkControls);
+      row.append(nameLine, slider, angleReadout);
       container.appendChild(row);
       rows.set(name, { slider, output, actual });
   }
@@ -235,7 +239,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     syncActualAngles(angles) {
       for (const [name, angle] of Object.entries(angles)) {
         const row = rows.get(name);
-        if (row) row.actual.textContent = `实际：${angle.toFixed(1)}°`;
+        if (row) row.actual.textContent = ` / ${angle.toFixed(1)}°`;
       }
     },
     dispose() {
