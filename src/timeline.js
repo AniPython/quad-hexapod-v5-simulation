@@ -26,7 +26,8 @@ export function validateKeyframes(input, config = robotConfig) {
         throw new Error(`${frame.time}ms 的 ${name} 角度无效`);
       }
     }
-    return { time: frame.time, servos: Object.fromEntries(names.map((name) => [name, servos[name]])) };
+    if (frame.name !== undefined && typeof frame.name !== 'string') throw new Error('关键帧名称必须是文本');
+    return { name: frame.name?.trim() ?? '', time: frame.time, servos: Object.fromEntries(names.map((name) => [name, servos[name]])) };
   });
   return frames.sort((a, b) => a.time - b.time);
 }
@@ -54,12 +55,13 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
   let speed = 1;
   let rootMotion = null;
   let actionName = '未命名动作';
+  let description = '';
   let cycles = 0;
   const duration = () => keyframes.at(-1)?.time ?? 0;
 
   function getState() {
     return { time, duration: duration(), status, loop, speed, cycles, name: actionName, rootMotion: rootMotion ? { ...rootMotion } : null,
-      keyframes: keyframes.map((frame) => ({ time: frame.time, servos: { ...frame.servos } })),
+      description, keyframes: keyframes.map((frame) => ({ name: frame.name ?? '', time: frame.time, servos: { ...frame.servos } })),
     };
   }
   function emit(reason) { onChange(getState(), reason); }
@@ -81,8 +83,9 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     status = 'paused';
     emit('pause');
   }
-  function addKeyframe(at, servos = controller.getServoAngles()) {
-    const frame = validateKeyframes([{ time: at, servos }])[0];
+  function addKeyframe(at, servos = controller.getServoAngles(), frameName = '') {
+    const existing = keyframes.find((item) => item.time === at);
+    const frame = validateKeyframes([{ ...(frameName ? { name: frameName } : existing?.name ? { name: existing.name } : {}), time: at, servos }])[0];
     // 深拷贝快照；之后拖动滑块不会改变已经记录的关键帧。
     keyframes = [...keyframes.filter((item) => item.time !== at), frame].sort((a, b) => a.time - b.time);
     time = at;
@@ -99,9 +102,10 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     applyCurrentPose();
     emit('frames');
   }
-  function replaceAction({ keyframes: frames, rootMotion: movement = null, name = actionName }) {
+  function replaceAction({ keyframes: frames, rootMotion: movement = null, name = actionName, description: actionDescription = '' }) {
     const validated = validateKeyframes(frames);
     if (typeof name !== 'string' || !name.trim()) throw new Error('动作名称必须是非空文本');
+    if (typeof actionDescription !== 'string') throw new Error('动作说明必须是文本');
     if (movement !== null && (!movement || typeof movement !== 'object'
       || typeof movement.distancePerCycle !== 'number' || !Number.isFinite(movement.distancePerCycle)
       || typeof movement.turnPerCycle !== 'number' || !Number.isFinite(movement.turnPerCycle)
@@ -112,6 +116,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     // 全部校验通过后才替换，载入坏文件不会丢失已有动作。
     keyframes = validated;
     actionName = name.trim();
+    description = actionDescription;
     rootMotion = movement ? { distancePerCycle: movement.distancePerCycle, turnPerCycle: movement.turnPerCycle,
       ...(Object.hasOwn(movement, 'lateralPerCycle') ? { lateralPerCycle: movement.lateralPerCycle } : {}) } : null;
     time = 0;
@@ -157,6 +162,11 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     speed = value;
     emit('settings');
   }
+  function setDescription(value) {
+    if (typeof value !== 'string') throw new Error('动作说明必须是文本');
+    description = value;
+    emit('metadata');
+  }
   function tick(deltaMs) {
     if (typeof deltaMs !== 'number' || !Number.isFinite(deltaMs) || deltaMs < 0) {
       throw new Error('播放时间增量必须是非负毫秒数');
@@ -175,29 +185,31 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ version: 3, angleSpace, modelCalibration, name: actionName, keyframes: getState().keyframes,
+    return JSON.stringify({ name: actionName, description, keyframes: getState().keyframes,
       ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
     }, null, 2);
   }
   function importJSON(json) {
     const data = JSON.parse(json);
-    if (!data || ![1, 2, 3].includes(data.version)
+    if (!data || (data.version !== undefined && ![1, 2, 3].includes(data.version))
+      || (data.version === undefined && (data.angleSpace !== undefined || data.modelCalibration !== undefined))
       || (data.version >= 2 && data.angleSpace !== angleSpace)
       || (data.version === 3 && data.modelCalibration !== modelCalibration)
       || (data.version === 1 && Object.hasOwn(data, 'angleSpace'))) throw new Error('动作文件版本或角度约定无效');
     // 先校验旧数据再迁移，避免字符串等非法角度被隐式转换为数字。
+    const legacyVersion = data.version ?? 4;
     const frames = validateKeyframes(data.keyframes);
-    const converted = data.version === 3 ? frames : frames.map(frame => ({ ...frame,
-      servos: previousModelPoseToCurrent(data.version === 1 ? legacyPoseToLogical(frame.servos) : frame.servos),
+    const converted = legacyVersion >= 3 ? frames : frames.map(frame => ({ ...frame,
+      servos: previousModelPoseToCurrent(legacyVersion === 1 ? legacyPoseToLogical(frame.servos) : frame.servos),
     }));
     // 新零位可能使旧动作超出 0～180°：明确拒绝，而不是限幅后悄悄改变动作。
-    if (data.version < 3) {
+    if (legacyVersion < 3) {
       try { validateKeyframes(converted); }
       catch (error) { throw new Error(`旧动作换算到新版趴下零位后超出范围，请调整角度：${error.message}`); }
     }
     replaceAction({ keyframes: converted,
     rootMotion: data.rootMotion ?? null,
-    name: data.name ?? '未命名动作' });
+    name: data.name ?? '未命名动作', description: data.description ?? '' });
   }
-  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
 }

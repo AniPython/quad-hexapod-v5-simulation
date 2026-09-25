@@ -20,6 +20,7 @@ function highlightJSON(json) {
 export function createTimelinePanel() {
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
+  const draftName = panel.querySelector('#keyframe-name');
   const add = panel.querySelector('#add-keyframe');
   const remove = panel.querySelector('#remove-keyframe');
   const play = panel.querySelector('#timeline-play');
@@ -42,6 +43,7 @@ export function createTimelinePanel() {
   const sampleStatus = document.querySelector('#motion-sample-status');
   const sampleCopy = document.querySelector('#motion-sample-copy');
   const sampleClose = document.querySelector('#motion-sample-close');
+  const descriptionInput = document.querySelector('#motion-description');
   const sampleHandle = document.querySelector('#motion-sample-drag-handle');
   const loadedMotionPlay = document.querySelector('#loaded-motion-play');
   const removeLoadedMotion = document.querySelector('#remove-loaded-motion');
@@ -71,7 +73,7 @@ export function createTimelinePanel() {
     if (!timeline || !state) return;
     const { time, duration, keyframes, status } = state;
     const displayEnd = Math.max(1500, Math.ceil(duration / 500) * 500);
-    const signature = `${displayEnd}:${keyframes.map((frame) => frame.time).join(',')}`;
+    const signature = `${displayEnd}:${keyframes.map((frame) => `${frame.time}:${frame.name ?? ''}`).join(',')}`;
     if (signature !== markerSignature) {
       markers.replaceChildren();
       for (const frame of keyframes) {
@@ -80,8 +82,8 @@ export function createTimelinePanel() {
         button.className = 'keyframe-marker';
         button.dataset.time = String(frame.time);
         button.style.left = `${frame.time / displayEnd * 100}%`;
-        button.title = `${frame.time}ms：点击预览或更新此帧`;
-        button.setAttribute('aria-label', `预览 ${frame.time} 毫秒关键帧`);
+        button.title = `${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击预览或更新此帧`;
+        button.setAttribute('aria-label', `预览 ${frame.name ? `${frame.name}，` : ''}${frame.time} 毫秒关键帧`);
         markers.appendChild(button);
       }
       ticks.replaceChildren();
@@ -124,11 +126,13 @@ export function createTimelinePanel() {
     element.addEventListener(event, fn, { signal: listeners.signal });
   }
   listen(draftTime, 'input', () => render());
+  listen(descriptionInput, 'input', () => action(() => timeline.setDescription(descriptionInput.value)));
   listen(add, 'click', () => action(() => {
     const at = validDraftTime();
-    timeline.addKeyframe(at);
+    timeline.addKeyframe(at, undefined, draftName.value);
     message.textContent = `已保存 ${at}ms 的完整姿态。下一帧可继续调整。`;
     draftTime.value = String(at + 500);
+    draftName.value = '';
     render();
   }));
   listen(remove, 'click', () => action(() => {
@@ -140,6 +144,7 @@ export function createTimelinePanel() {
     const button = event.target.closest('button[data-time]');
     if (!button) return;
     draftTime.value = button.dataset.time;
+    draftName.value = timeline.getState().keyframes.find((frame) => frame.time === Number(button.dataset.time))?.name ?? '';
     timeline.seek(Number(button.dataset.time));
     message.textContent = '已预览此帧。调整姿态后点击“更新关键帧”保存修改。';
   }));
@@ -246,6 +251,7 @@ export function createTimelinePanel() {
       timeline.importJSON(json);
       const imported = JSON.parse(timeline.exportJSON());
       loadedAction = imported;
+      descriptionInput.value = imported.description ?? '';
       loadedMotionPlay.textContent = imported.name;
       loadedMotionPlay.disabled = false;
       loadedMotionPlay.title = `播放已载入动作：${imported.name}`;
@@ -277,6 +283,7 @@ export function createTimelinePanel() {
       loadedMotionPlay.disabled = !loadedAction;
       removeLoadedMotion.disabled = !loadedAction;
       message.textContent = '先调整姿态，再添加关键帧。至少两帧可播放；保存动作可导出 JSON。';
+      descriptionInput.value = timeline.getState().description;
       render();
     },
     render, refreshSample, fail,

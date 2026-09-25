@@ -15,7 +15,7 @@
         <h1 id="servo-panel-title">动作控制</h1>
         <p class="panel-description">选择关键帧姿态、步态或正弦动作。</p>
       </header>
-      <button id="reset-all" type="button" disabled>初始状态</button>
+      <button id="reset-all" type="button" disabled>回到起点</button>
       <section class="physics-panel panel-section" aria-label="物理与调试">
         <div class="section-heading"><h2>物理与调试</h2><span>仿真设置</span></div>
         <label class="physics-switch" for="physics-enabled">
@@ -103,6 +103,8 @@
         <h2 id="timeline-title">时间轴</h2>
         <output id="timeline-readout">0 / 0ms · 已停止</output>
       </div>
+      <label for="motion-description">动作说明</label>
+      <input id="motion-description" type="text" maxlength="500" placeholder="可选" disabled />
       <div class="timeline-track">
         <div id="timeline-ticks" aria-hidden="true"></div>
         <div class="timeline-line">
@@ -128,6 +130,8 @@
           <label for="keyframe-time">保存到</label>
           <input id="keyframe-time" type="number" min="0" step="500" value="0" aria-label="关键帧时间，毫秒" disabled />
           <span>ms</span>
+          <label for="keyframe-name">帧名</label>
+          <input id="keyframe-name" type="text" maxlength="80" placeholder="可选" disabled />
           <button id="add-keyframe" type="button" disabled>添加关键帧</button>
           <button id="remove-keyframe" type="button" disabled>删除此帧</button>
         </div>
