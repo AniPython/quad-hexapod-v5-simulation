@@ -54,7 +54,7 @@ servoPanel = createServoPanel({
   onResetAll: resetSceneToOrigin,
   onPoseSelected: (angles, id, label) => {
     if (!timeline) return;
-    timelinePanel.setEditMode(false);
+    timelinePanel.deactivateTemporaryAction();
     gaitPanel.resetToDefaultMode();
     timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }], name: label });
     timelinePanel.render(timeline.getState());
@@ -81,7 +81,7 @@ setActionMode('keyframes', false);
 
 function resetSceneToOrigin() {
   setActionMode('keyframes');
-  timelinePanel.setEditMode(false);
+  timelinePanel.deactivateTemporaryAction();
   pausePlayers();
   gaitPanel.resetToDefaultMode();
   timeline?.replaceAction({ keyframes: [{

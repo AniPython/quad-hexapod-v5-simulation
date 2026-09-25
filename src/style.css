@@ -89,6 +89,9 @@ canvas {
 .pose-buttons button[aria-pressed="true"], .pose-buttons button[aria-pressed="true"]:hover:not(:disabled) { border-color: #2563eb; background: #2563eb; color: white; }
 .pose-buttons button:disabled { opacity: 0.5; cursor: default; }
 .pose-buttons button:focus-visible, #reset-all:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.temporary-motion-button { display: block; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #dbe3ed; border-radius: 9px; background: #f8fafc; color: #40506a; font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.temporary-motion-button:hover:not(:disabled) { border-color: #9bb9ed; background: #f1f6ff; }
+.temporary-motion-button:disabled { opacity: .5; cursor: default; }
 .servo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .servo-grid .servo-row { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 7px 8px; border: 1px solid rgb(203 213 225 / 55%); border-radius: 10px; background: rgb(255 255 255 / 62%); font-size: 11px; }
 .servo-name-line { order: 0; display: flex; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; }

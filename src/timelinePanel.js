@@ -46,6 +46,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   const sampleClose = document.querySelector('#motion-sample-close');
   const descriptionInput = document.querySelector('#motion-description');
   const nameInput = document.querySelector('#motion-name');
+  const temporaryMotionButton = document.querySelector('#temporary-motion');
   const editModeRadios = [...panel.querySelectorAll('[name="motion-edit-mode"]')];
   const sampleHandle = document.querySelector('#motion-sample-drag-handle');
   const listeners = new AbortController();
@@ -54,8 +55,41 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   let disposed = false;
   let sampleJSON = '';
   let editable = false;
+  let temporaryActionJSON = '';
+  let activeTemporaryAction = false;
+
+  function renderTemporaryMotionButton() {
+    temporaryMotionButton.textContent = temporaryActionJSON ? '临时动作' : '未载入临时动作';
+    temporaryMotionButton.title = temporaryActionJSON ? '载入已保存的临时动作' : '将当前动作保存为临时动作';
+  }
+
+  function saveTemporaryAction() {
+    if (!timeline) return;
+    temporaryActionJSON = timeline.exportJSON();
+    activeTemporaryAction = true;
+    renderTemporaryMotionButton();
+  }
+
+  function deactivateTemporaryAction() {
+    setEditMode(false);
+    activeTemporaryAction = false;
+  }
+
+  function syncMetadataFromTimeline() {
+    const state = timeline.getState();
+    nameInput.value = state.name;
+    descriptionInput.value = state.description;
+  }
 
   function setEditMode(nextEditable) {
+    if (nextEditable && !activeTemporaryAction) {
+      if (temporaryActionJSON) {
+        timeline.importJSON(temporaryActionJSON);
+        activeTemporaryAction = true;
+        syncMetadataFromTimeline();
+      } else saveTemporaryAction();
+    }
+    if (!nextEditable && editable) saveTemporaryAction();
     editable = Boolean(nextEditable);
     editModeRadios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
     nameInput.disabled = !editable;
@@ -85,6 +119,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   }
   function render(state = timeline?.getState()) {
     if (!timeline || !state) return;
+    if (editable && activeTemporaryAction) saveTemporaryAction();
     if (document.activeElement !== nameInput) nameInput.value = state.name;
     const { time, duration, keyframes, status } = state;
     const displayEnd = Math.max(1500, Math.ceil(duration / 500) * 500);
@@ -195,7 +230,9 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   listen(loop, 'change', () => action(() => timeline.setLoop(loop.checked)));
   listen(speed, 'change', () => action(() => timeline.setSpeed(Number(speed.value))));
   listen(save, 'click', () => action(() => {
-    const url = URL.createObjectURL(new Blob([timeline.exportJSON()], { type: 'application/json' }));
+    if (editable && activeTemporaryAction) saveTemporaryAction();
+    const json = activeTemporaryAction && temporaryActionJSON ? temporaryActionJSON : timeline.exportJSON();
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = 'hexapod-motion.json';
@@ -204,6 +241,22 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     message.textContent = '已导出动作 JSON。刷新页面前请保存动作。';
   }));
   listen(load, 'click', () => { if (timeline) file.click(); });
+  listen(temporaryMotionButton, 'click', () => action(() => {
+    if (!temporaryActionJSON) {
+      saveTemporaryAction();
+      setEditMode(false);
+      message.textContent = '已将当前动作保存为临时动作。';
+      return;
+    }
+    if (!activeTemporaryAction) {
+      timeline.importJSON(temporaryActionJSON);
+      activeTemporaryAction = true;
+      syncMetadataFromTimeline();
+      render();
+    }
+    setEditMode(false);
+    message.textContent = '已载入临时动作，可切换到“编辑”继续修改。';
+  }));
   listen(sampleOpen, 'click', () => {
     if (!timeline) return;
     sampleStatus.textContent = '';
@@ -254,6 +307,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     const selected = file.files[0];
     if (!selected || !timeline) return;
     timeline.pause();
+    const wasActiveTemporaryAction = activeTemporaryAction;
     try {
       const json = await selected.text();
       if (disposed) return;
@@ -261,6 +315,8 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
       if (!Array.isArray(source.keyframes) || source.keyframes.length === 0) {
         throw new Error('动作文件没有可播放的关键帧');
       }
+      setEditMode(false);
+      activeTemporaryAction = false;
       timeline.importJSON(json);
       const imported = JSON.parse(timeline.exportJSON());
       nameInput.value = imported.name;
@@ -270,6 +326,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
       render();
       message.textContent = `已载入「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧，可在时间轴预览或播放。`;
     } catch (error) {
+      activeTemporaryAction = wasActiveTemporaryAction;
       if (!disposed) message.textContent = `载入失败：${error.message}。原动作已保留。`;
     } finally { file.value = ''; }
   });
@@ -280,6 +337,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
     [actionPause, actionStop].forEach((control) => { control.disabled = true; });
     [save, load, sampleOpen].forEach((control) => { control.disabled = true; });
+    temporaryMotionButton.disabled = true;
     message.textContent = text;
   }
   fail('正在加载机器人…');
@@ -292,13 +350,15 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
       actionStop.disabled = timeline.getState().keyframes.length === 0;
       load.disabled = false;
       sampleOpen.disabled = false;
+      temporaryMotionButton.disabled = false;
       message.textContent = '当前为只读状态，可预览和播放；切换到“编辑”后可调整姿态与关键帧。';
       descriptionInput.value = timeline.getState().description;
       nameInput.value = timeline.getState().name;
+      renderTemporaryMotionButton();
       setEditMode(false);
       render();
     },
-    render, refreshSample, fail, setEditMode,
+    render, refreshSample, fail, setEditMode, deactivateTemporaryAction,
     dispose() {
       disposed = true;
       listeners.abort();
