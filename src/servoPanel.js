@@ -6,15 +6,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   const container = document.querySelector('#servo-groups');
   const reset = document.querySelector('#reset-all');
   const status = document.querySelector('#servo-status');
-  const angleSummary = document.querySelector('#servo-angle-summary');
-  const jointCard = document.querySelector('#joint-card');
-  const cardToggle = document.querySelector('#joint-card-toggle');
-  function toggleCard() {
-    const collapsed = jointCard.classList.toggle('is-collapsed');
-    cardToggle.setAttribute('aria-expanded', String(!collapsed));
-    cardToggle.setAttribute('aria-label', collapsed ? '展开关节角度面板' : '缩略关节角度面板');
-    cardToggle.title = collapsed ? '展开' : '缩略';
-  }
   const poseContainer = document.querySelector('#pose-buttons');
   const poseButtons = new Map();
   const rows = new Map();
@@ -83,19 +74,13 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
         linkButton.setAttribute('aria-label', `${labelText} ${linkButton.textContent}`);
         linkControls.appendChild(linkButton);
       }
-      const summaryValue = document.createElement('output');
-      summaryValue.className = 'servo-angle-value';
-      summaryValue.dataset.servo = name;
-      summaryValue.textContent = `${config.home}°`;
       const nameLine = document.createElement('div');
       nameLine.className = 'servo-name-line';
       nameLine.append(label, resetOne);
       row.append(nameLine, slider, output, actual, linkControls);
       container.appendChild(row);
-      angleSummary.appendChild(summaryValue);
-      rows.set(name, { slider, output, actual, summaryValue });
+      rows.set(name, { slider, output, actual });
   }
-  cardToggle.addEventListener('click', toggleCard);
   const linkModes = new Map();
   function pairedServo(name) {
     return `${name[0] === 'L' ? 'R' : 'L'}${name.slice(1)}`;
@@ -155,12 +140,10 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   reset.disabled = true;
 
   function showAngle(name, angle) {
-    const { slider, output, summaryValue } = rows.get(name);
+    const { slider, output } = rows.get(name);
     slider.value = String(angle);
     const displayAngle = Number(angle.toFixed(1));
     output.value = `${displayAngle}°`;
-    summaryValue.value = `${displayAngle}°`;
-    summaryValue.textContent = `${displayAngle}°`;
     slider.setAttribute('aria-valuetext', `${displayAngle} 度`);
   }
   function fail(message) {
@@ -261,7 +244,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       container.removeEventListener('click', onResetOne);
       reset.removeEventListener('click', onReset);
       poseContainer.removeEventListener('click', onPose);
-      cardToggle.removeEventListener('click', toggleCard);
       controller = null;
       rows.forEach(({ slider }) => { slider.disabled = true; });
       reset.disabled = true;

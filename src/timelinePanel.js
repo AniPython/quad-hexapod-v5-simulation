@@ -26,6 +26,8 @@ export function createTimelinePanel() {
   const play = panel.querySelector('#timeline-play');
   const pause = panel.querySelector('#timeline-pause');
   const stop = panel.querySelector('#timeline-stop');
+  const actionPause = document.querySelector('#action-pause');
+  const actionStop = document.querySelector('#action-stop');
   const loop = panel.querySelector('#timeline-loop');
   const speed = panel.querySelector('#timeline-speed');
   const scrub = panel.querySelector('#timeline-scrub');
@@ -45,13 +47,10 @@ export function createTimelinePanel() {
   const sampleClose = document.querySelector('#motion-sample-close');
   const descriptionInput = document.querySelector('#motion-description');
   const sampleHandle = document.querySelector('#motion-sample-drag-handle');
-  const loadedMotionPlay = document.querySelector('#loaded-motion-play');
-  const removeLoadedMotion = document.querySelector('#remove-loaded-motion');
   const listeners = new AbortController();
   let timeline = null;
   let markerSignature = '';
   let disposed = false;
-  let loadedAction = null;
   let sampleJSON = '';
 
   function refreshSample() {
@@ -107,6 +106,8 @@ export function createTimelinePanel() {
     play.disabled = keyframes.length < 2 || status === 'playing';
     pause.disabled = status !== 'playing';
     stop.disabled = keyframes.length === 0;
+    actionPause.disabled = status !== 'playing';
+    actionStop.disabled = keyframes.length === 0;
     save.disabled = keyframes.length === 0;
     loop.checked = state.loop;
     speed.value = String(state.speed);
@@ -157,10 +158,12 @@ export function createTimelinePanel() {
     if (timeline.play()) message.textContent = '帧间线性插值播放；手动调整姿态会暂停。';
   }));
   listen(pause, 'click', () => action(() => timeline.pause()));
+  listen(actionPause, 'click', () => pause.click());
   listen(stop, 'click', () => action(() => {
     timeline.stop();
     message.textContent = '已回到起点姿态。';
   }));
+  listen(actionStop, 'click', () => stop.click());
   listen(loop, 'change', () => action(() => timeline.setLoop(loop.checked)));
   listen(speed, 'change', () => action(() => timeline.setSpeed(Number(speed.value))));
   listen(save, 'click', () => action(() => {
@@ -173,24 +176,6 @@ export function createTimelinePanel() {
     message.textContent = '已导出动作 JSON。刷新页面前请保存动作。';
   }));
   listen(load, 'click', () => { if (timeline) file.click(); });
-  listen(loadedMotionPlay, 'click', () => action(() => {
-    if (!loadedAction) return;
-    timeline.importJSON(JSON.stringify(loadedAction));
-    if (!timeline.play()) timeline.seek(0);
-  }));
-  listen(removeLoadedMotion, 'click', () => {
-    if (loadedAction && timeline) {
-      const currentAction = JSON.parse(timeline.exportJSON());
-      const sameAction = JSON.stringify(currentAction) === JSON.stringify(loadedAction);
-      if (sameAction) timeline.replaceAction({ keyframes: [], name: '未命名动作' });
-    }
-    loadedAction = null;
-    loadedMotionPlay.textContent = '未载入动作';
-    loadedMotionPlay.disabled = true;
-    loadedMotionPlay.removeAttribute('title');
-    removeLoadedMotion.disabled = true;
-    message.textContent = '已移除载入动作。';
-  });
   listen(sampleOpen, 'click', () => {
     if (!timeline) return;
     sampleStatus.textContent = '';
@@ -250,15 +235,10 @@ export function createTimelinePanel() {
       }
       timeline.importJSON(json);
       const imported = JSON.parse(timeline.exportJSON());
-      loadedAction = imported;
       descriptionInput.value = imported.description ?? '';
-      loadedMotionPlay.textContent = imported.name;
-      loadedMotionPlay.disabled = false;
-      loadedMotionPlay.title = `播放已载入动作：${imported.name}`;
-      removeLoadedMotion.disabled = false;
       draftTime.value = String(timeline.getState().duration + 500);
       render();
-      message.textContent = `已载入 ${timeline.getState().keyframes.length} 个关键帧。`;
+      message.textContent = `已载入「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧，可在时间轴预览或播放。`;
     } catch (error) {
       if (!disposed) message.textContent = `载入失败：${error.message}。原动作已保留。`;
     } finally { file.value = ''; }
@@ -268,9 +248,8 @@ export function createTimelinePanel() {
 
   function fail(text) {
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
+    [actionPause, actionStop].forEach((control) => { control.disabled = true; });
     [save, load, sampleOpen].forEach((control) => { control.disabled = true; });
-    loadedMotionPlay.disabled = true;
-    removeLoadedMotion.disabled = true;
     message.textContent = text;
   }
   fail('正在加载机器人…');
@@ -278,10 +257,10 @@ export function createTimelinePanel() {
     connect(nextTimeline) {
       timeline = nextTimeline;
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
+      actionPause.disabled = true;
+      actionStop.disabled = timeline.getState().keyframes.length === 0;
       load.disabled = false;
       sampleOpen.disabled = false;
-      loadedMotionPlay.disabled = !loadedAction;
-      removeLoadedMotion.disabled = !loadedAction;
       message.textContent = '先调整姿态，再添加关键帧。至少两帧可播放；保存动作可导出 JSON。';
       descriptionInput.value = timeline.getState().description;
       render();

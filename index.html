@@ -30,21 +30,15 @@
         <button type="button" data-action-mode="gait" aria-pressed="false">步态</button>
       </div>
       <section class="panel-section pose-section" aria-labelledby="pose-title">
-        <div class="section-heading"><h2 id="pose-title">关键帧动作</h2><span>姿态与步态</span></div>
+        <div class="section-heading"><h2 id="pose-title">关键帧动作</h2><div class="keyframe-transport" aria-label="关键帧播放控制">
+          <button id="action-pause" type="button" disabled>暂停</button>
+          <button id="action-stop" type="button" disabled>停止</button>
+        </div></div>
         <h3 class="action-subheading">单帧姿态</h3>
         <div id="pose-buttons" class="pose-buttons"></div>
         <h3 class="action-subheading">多帧动作</h3>
         <div id="gait-buttons" class="pose-buttons"></div>
         <p id="gait-status" class="panel-status" role="status">机器人加载后可使用步态。</p>
-        <h3 class="action-subheading">自定义关键帧动作</h3>
-        <div class="motion-files custom-motion-files">
-          <button id="load-motion" type="button" disabled>载入动作</button>
-          <button id="save-motion" type="button" disabled>保存动作</button>
-          <button id="remove-loaded-motion" type="button" disabled>移除动作</button>
-          <button id="motion-sample-open" type="button" disabled>动作样例</button>
-          <input id="motion-file" type="file" accept=".json,application/json" hidden />
-        </div>
-        <button id="loaded-motion-play" class="loaded-motion-play" type="button" disabled>未载入动作</button>
       </section>
       <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
       <section class="gait-section panel-section" aria-labelledby="gait-title">
@@ -86,23 +80,18 @@
         </section>
       </section>
     </aside>
-    <section id="joint-card" class="joint-card is-collapsed" aria-labelledby="joint-card-title">
-      <header class="joint-card-header">
-        <h2 id="joint-card-title">关节角度</h2>
-        <button id="joint-card-toggle" type="button" aria-label="展开关节角度面板" aria-expanded="false" title="展开">
-          <svg class="collapse-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
-          <svg class="expand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
-        </button>
-      </header>
-      <p class="joint-card-description">逻辑角度 0～180°，全部 90° 为初始趴下姿态。</p>
-      <div id="servo-groups" class="servo-grid"></div>
-      <div id="servo-angle-summary" class="servo-angle-summary" aria-label="12 个舵机目标角度" aria-live="polite"></div>
-    </section>
     <section id="timeline-panel" aria-labelledby="timeline-title">
       <div class="timeline-toolbar">
-        <h2 id="timeline-title">时间轴</h2>
-        <output id="timeline-readout">0 / 0ms · 已停止</output>
+        <div><span class="timeline-eyebrow">MOTION EDITOR</span><h2 id="timeline-title">自定义关键帧动作</h2></div>
+        <div class="motion-files" aria-label="动作文件">
+          <button id="load-motion" type="button" disabled>载入动作</button>
+          <button id="save-motion" type="button" disabled>保存动作</button>
+          <button id="motion-sample-open" type="button" disabled>动作样例</button>
+          <input id="motion-file" type="file" accept=".json,application/json" hidden />
+        </div>
       </div>
+      <div id="servo-groups" class="servo-grid" aria-label="关节角度"></div>
+      <div class="timeline-section-heading"><h3>时间轴</h3><output id="timeline-readout">0 / 0ms · 已停止</output></div>
       <label for="motion-description">动作说明</label>
       <input id="motion-description" type="text" maxlength="500" placeholder="可选" disabled />
       <div class="timeline-track">
