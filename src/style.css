@@ -164,6 +164,7 @@ canvas {
 .transport-controls { margin-left: auto; }
 .transport-controls label { display: inline-flex; align-items: center; gap: 2px; }
 #keyframe-time { width: 70px; }
+#keyframe-time, #keyframe-name { background: #fff; }
 #timeline-message { margin: 10px 0 0; line-height: 1.5; }
 #timeline-message.info { color: #64748b; }
 #timeline-message.warning { color: #dc2626; font-weight: 600; }
