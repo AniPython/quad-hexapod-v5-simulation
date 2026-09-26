@@ -23,7 +23,10 @@
           <input id="physics-enabled" type="checkbox" role="switch" checked disabled />
         </label>
         <button id="toggle-colliders" type="button" aria-pressed="false" disabled>显示碰撞体</button>
-        <p id="physics-status" class="panel-status" role="status">正在准备物理模型…</p>
+        <p id="physics-status" class="panel-status" role="status">
+          <span>重心高度: <strong id="physics-center-height">—</strong> mm</span>
+          <span>脚底接触: <strong id="physics-foot-contacts">—</strong>/6</span>
+        </p>
       </section>
       <div class="action-mode-switch" role="group" aria-label="动作类型">
         <button type="button" data-action-mode="keyframes" aria-pressed="true">关键帧</button>

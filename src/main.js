@@ -26,13 +26,13 @@ function switchPhysics() {
   collisionButton.disabled = !simulation.enabled;
   collisionButton.setAttribute('aria-pressed', 'false');
   collisionButton.textContent = '显示碰撞体';
-  physicsStatus.textContent = simulation.enabled ? '物理仿真已开启' : '物理仿真已关闭 · 直接预览姿态';
   servoPanel.syncAngles(simulation.controller.getServoAngles(), '已切换模式，保留目标角度');
   servoPanel.syncActualAngles(simulation.controller.getActualAngles());
 }
 physicsSwitch.addEventListener('change', switchPhysics);
 const collisionButton = document.querySelector('#toggle-colliders');
-const physicsStatus = document.querySelector('#physics-status');
+const physicsCenterHeight = document.querySelector('#physics-center-height');
+const physicsFootContacts = document.querySelector('#physics-foot-contacts');
 function toggleColliders() {
   if (!physics || !simulation.enabled) return;
   const visible = !physics.debug.visible;
@@ -353,9 +353,8 @@ renderer.setAnimationLoop((now) => {
     }
     if (now - lastPhysicsUpdate > 500) {
       const center = physics.getCenterOfMass();
-      physicsStatus.textContent = simulation.enabled
-        ? `12 个 SG90 物理关节 · ${Math.round(physics.getTotalMass() * 1000)}g · 重心高度 ${(center.y * 1000).toFixed(0)}mm · 脚底接触 ${physics.getFootContacts().length}/6`
-        : '物理仿真已关闭 · 直接预览姿态（无重力和碰撞）';
+      physicsCenterHeight.textContent = (center.y * 1000).toFixed(0);
+      physicsFootContacts.textContent = String(physics.getFootContacts().length);
       lastPhysicsUpdate = now;
     }
   }

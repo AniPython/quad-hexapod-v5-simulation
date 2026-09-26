@@ -204,9 +204,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         markers.appendChild(button);
       }
       ticks.replaceChildren();
-      for (let i = 0; i <= 3; i++) {
+      for (let time = 0; time <= displayEnd; time += 500) {
         const tick = document.createElement('span');
-        tick.textContent = `${Math.round(displayEnd * i / 3)}ms`;
+        tick.textContent = `${time}ms`;
+        tick.style.left = `${time / displayEnd * 100}%`;
         ticks.appendChild(tick);
       }
       markerSignature = signature;
