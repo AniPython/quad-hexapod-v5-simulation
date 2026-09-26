@@ -31,6 +31,7 @@ function switchPhysics() {
 }
 physicsSwitch.addEventListener('change', switchPhysics);
 const collisionButton = document.querySelector('#toggle-colliders');
+const physicsStatus = document.querySelector('#physics-status');
 const physicsCenterHeight = document.querySelector('#physics-center-height');
 const physicsFootContacts = document.querySelector('#physics-foot-contacts');
 function toggleColliders() {
@@ -292,7 +293,6 @@ loader.load(
 
         collisionButton.disabled = false;
         physicsSwitch.disabled = false;
-        physicsStatus.textContent = `${physics.bindings.length} 个刚体 · ${physics.robotColliderCount} 个机器人碰撞体 · 12 个旋转关节；电机驱动，重力与地面接触已启用。`;
       } catch (error) {
         if (disposed) return;
         physicsStatus.textContent = '物理关节初始化失败，请刷新重试。';
