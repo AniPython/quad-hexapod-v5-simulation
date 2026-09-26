@@ -42,12 +42,21 @@ function toggleColliders() {
 }
 collisionButton.addEventListener('click', toggleColliders);
 let servoPanel = null;
-const timelinePanel = createTimelinePanel({ onEditModeChange: (editable) => servoPanel?.setEditable(editable) });
+const timelinePanel = createTimelinePanel({
+  onEditModeChange: (editable) => servoPanel?.setEditable(editable),
+  onTemporaryActionActivate: () => {
+    servoPanel?.clearPoseSelection();
+    gaitPanel.clearSelection();
+  },
+});
 const oscillatorPanel = createOscillatorPanel();
 function pausePlayers() { timeline?.pause(); oscillator?.pause(); }
 const gaitPanel = createGaitPanel({
   onOscillatorPreset: (id) => oscillatorPanel.startPreset(id),
-  onModeChange: pausePlayers,
+  onModeChange: () => {
+    pausePlayers();
+    timelinePanel.deactivateTemporaryAction();
+  },
 });
 servoPanel = createServoPanel({
   onBeforeEdit: pausePlayers,

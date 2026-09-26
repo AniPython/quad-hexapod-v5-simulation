@@ -11,6 +11,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   const rows = new Map();
   let controller = null;
   let editable = false;
+  let poseSelectionSuppressed = false;
   poseContainer.replaceChildren();
   for (const option of poseOptions) {
     const button = document.createElement('button');
@@ -158,7 +159,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     status.textContent = message;
   }
   function markPose(activeId = null) {
-    poseButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === activeId)));
+    poseButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(!poseSelectionSuppressed && id === activeId)));
   }
   function matchingPoseId(angles) {
     return poseOptions.find(({ id }) => Object.keys(robotConfig).every((name) =>
@@ -170,6 +171,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     const id = button.dataset.pose;
     if (!poseButtons.has(id)) return;
     try {
+      poseSelectionSuppressed = false;
       onBeforeEdit();
       const angles = controller.applyPose(poses[id]);
       Object.entries(angles).forEach(([name, angle]) => showAngle(name, angle));
@@ -204,6 +206,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   function onReset() {
     if (!controller || !editable) return;
     try {
+      poseSelectionSuppressed = false;
       onBeforeEdit();
       Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
       markPose('lieDown');
@@ -242,6 +245,10 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
         button.disabled = !controlsEnabled;
       });
       reset.disabled = !controlsEnabled;
+    },
+    clearPoseSelection() {
+      poseSelectionSuppressed = true;
+      markPose();
     },
     fail,
     syncActualAngles(angles) {

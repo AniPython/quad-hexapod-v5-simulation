@@ -94,6 +94,24 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     applyCurrentPose();
     emit('frames');
   }
+  function updateKeyframe(fromTime, toTime, servos = controller.getServoAngles(), frameName = '') {
+    const existing = keyframes.find((item) => item.time === fromTime);
+    if (!existing) throw new Error(`找不到 ${fromTime}ms 的原关键帧`);
+    if (toTime !== fromTime && keyframes.some((item) => item.time === toTime)) {
+      throw new Error(`${toTime}ms 已存在关键帧，请选择其他目标时间`);
+    }
+    const frame = validateKeyframes([{
+      ...(frameName ? { name: frameName } : existing.name ? { name: existing.name } : {}),
+      time: toTime,
+      servos,
+    }])[0];
+    keyframes = [...keyframes.filter((item) => item.time !== fromTime), frame].sort((a, b) => a.time - b.time);
+    time = toTime;
+    cycles = 0;
+    status = 'paused';
+    applyCurrentPose();
+    emit('frames');
+  }
   function removeKeyframe(at) {
     keyframes = keyframes.filter((frame) => frame.time !== at);
     time = Math.min(time, duration());
@@ -216,5 +234,5 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     rootMotion: data.rootMotion ?? null,
     name: data.name ?? '未命名动作', description: data.description ?? '' });
   }
-  return { getState, addKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setName, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, addKeyframe, updateKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setName, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
 }

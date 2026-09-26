@@ -91,7 +91,7 @@
           <label for="motion-description">动作说明</label>
           <input id="motion-description" type="text" maxlength="500" placeholder="可选" disabled />
         </div>
-        <fieldset class="edit-mode-switch" aria-label="关键帧动作状态">
+        <fieldset class="edit-mode-switch" aria-label="关键帧动作状态" disabled>
           <label><input type="radio" name="motion-edit-mode" value="readonly" checked disabled />只读</label>
           <label><input type="radio" name="motion-edit-mode" value="editable" disabled />编辑</label>
         </fieldset>
@@ -107,11 +107,22 @@
         <div id="timeline-ticks" aria-hidden="true"></div>
         <div class="timeline-line">
           <div id="timeline-markers" aria-label="关键帧"></div>
+          <span id="keyframe-target-marker" aria-hidden="true" hidden></span>
           <span id="timeline-cursor" aria-hidden="true"></span>
         </div>
       </div>
       <input id="timeline-scrub" type="range" min="0" max="1500" step="any" value="0" aria-label="预览时间" disabled />
       <div class="timeline-controls">
+        <div class="keyframe-controls">
+          <label for="keyframe-time">时间</label>
+          <input id="keyframe-time" type="number" min="0" step="100" value="0" aria-label="关键帧时间，毫秒" disabled />
+          <span>ms</span>
+          <label for="keyframe-name">帧名</label>
+          <input id="keyframe-name" type="text" maxlength="80" placeholder="可选" disabled />
+          <button id="update-keyframe" type="button" disabled>更新此帧</button>
+          <button id="add-keyframe" type="button" disabled>添加关键帧</button>
+          <button id="remove-keyframe" type="button" disabled>删除此帧</button>
+        </div>
         <div class="transport-controls">
           <button id="timeline-play" type="button" disabled>播放</button>
           <button id="timeline-pause" type="button" disabled>暂停</button>
@@ -124,17 +135,8 @@
             <option value="2">2×</option><option value="4">4×</option>
           </select>
         </div>
-        <div class="keyframe-controls">
-          <label for="keyframe-time">时间</label>
-          <input id="keyframe-time" type="number" min="0" step="500" value="0" aria-label="关键帧时间，毫秒" disabled />
-          <span>ms</span>
-          <label for="keyframe-name">帧名</label>
-          <input id="keyframe-name" type="text" maxlength="80" placeholder="可选" disabled />
-          <button id="add-keyframe" type="button" disabled>添加关键帧</button>
-          <button id="remove-keyframe" type="button" disabled>删除此帧</button>
-        </div>
       </div>
-      <p id="timeline-message" role="status">正在加载机器人…</p>
+      <p id="timeline-message" class="info" role="status">正在加载机器人…</p>
     </section>
     <section id="motion-sample-panel" class="motion-sample-panel" role="dialog" aria-labelledby="motion-sample-title" aria-modal="false" tabindex="-1" hidden>
       <header id="motion-sample-drag-handle" class="motion-sample-header">

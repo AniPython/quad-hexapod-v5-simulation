@@ -13,6 +13,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
   let backup = null;
   let timelineState = null;
   let oscillatorState = null;
+  let selectionSuppressed = false;
   const buttons = new Map();
   container.replaceChildren();
   for (const option of gaitOptions) {
@@ -39,6 +40,10 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       renderOscillator(oscillatorState);
       return;
     }
+    if (selectionSuppressed) {
+      buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
+      return;
+    }
     const active = gaitOptions.find((option) => state.rootMotion
       && option.distancePerCycle === state.rootMotion.distancePerCycle
       && (option.lateralPerCycle ?? 0) === (state.rootMotion.lateralPerCycle ?? 0)
@@ -52,6 +57,10 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
   function renderOscillator(state) {
     oscillatorState = state;
     if (mode !== 'oscillator') return;
+    if (selectionSuppressed) {
+      oscillatorContainer.querySelectorAll('[data-oscillator-gait]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+      return;
+    }
     const active = gaitOptions.find((option) => option.id === state?.preset);
     oscillatorContainer.querySelectorAll('[data-oscillator-gait]').forEach((button) => button.setAttribute('aria-pressed', String(active?.id === button.dataset.oscillatorGait)));
     if (!state) { message.textContent = '机器人加载后可使用振荡器。'; return; }
@@ -65,6 +74,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
   }
   function resetToDefaultMode() {
     backup = null;
+    selectionSuppressed = false;
     mode = 'keyframes';
     buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
     message.textContent = '已退出步态，机器人回到初始姿态。';
@@ -73,6 +83,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
     const button = event.target.closest('button[data-gait]');
     if (!timeline || !button || button.disabled) return;
     try {
+      selectionSuppressed = false;
       onModeChange();
       mode = 'keyframes';
       // 第一次打开步态时备份原动作，切换四种步态不会覆盖这份备份。
@@ -85,6 +96,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
   oscillatorContainer.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-oscillator-gait]');
     if (!button || button.disabled) return;
+    selectionSuppressed = false;
     onModeChange();
     mode = 'oscillator';
     onOscillatorPreset(button.dataset.oscillatorGait);
@@ -99,6 +111,11 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       render(timeline.getState());
     },
     render, renderOscillator, setMode, resetToDefaultMode,
+    clearSelection() {
+      selectionSuppressed = true;
+      buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
+      oscillatorContainer.querySelectorAll('[data-oscillator-gait]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+    },
     fail() {
       buttons.forEach((button) => { button.disabled = true; });
       oscillatorContainer.querySelectorAll('button').forEach((button) => { button.disabled = true; });

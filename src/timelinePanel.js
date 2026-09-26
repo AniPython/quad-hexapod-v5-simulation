@@ -17,10 +17,12 @@ function highlightJSON(json) {
   return result + escapeHTML(json.slice(cursor));
 }
 
-export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
+export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryActionActivate = () => {} } = {}) {
+  const temporaryActionStorageKey = 'ani-robot-simulation.temporary-action.v1';
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
   const draftName = panel.querySelector('#keyframe-name');
+  const update = panel.querySelector('#update-keyframe');
   const add = panel.querySelector('#add-keyframe');
   const remove = panel.querySelector('#remove-keyframe');
   const play = panel.querySelector('#timeline-play');
@@ -32,6 +34,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   const speed = panel.querySelector('#timeline-speed');
   const scrub = panel.querySelector('#timeline-scrub');
   const markers = panel.querySelector('#timeline-markers');
+  const targetMarker = panel.querySelector('#keyframe-target-marker');
   const cursor = panel.querySelector('#timeline-cursor');
   const ticks = panel.querySelector('#timeline-ticks');
   const message = panel.querySelector('#timeline-message');
@@ -55,24 +58,86 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   let disposed = false;
   let sampleJSON = '';
   let editable = false;
-  let temporaryActionJSON = '';
+  let temporaryActionJSON = readTemporaryAction();
   let activeTemporaryAction = false;
+  let editingSourceTime = null;
+
+  function showMessage(text, type = 'info') {
+    message.textContent = text;
+    message.classList.remove('info', 'warning');
+    message.classList.add(type);
+  }
+
+  function readTemporaryAction() {
+    try {
+      const stored = localStorage.getItem(temporaryActionStorageKey);
+      if (!stored) return '';
+      const parsed = JSON.parse(stored);
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.keyframes)) {
+        throw new Error('临时动作数据格式无效');
+      }
+      return stored;
+    } catch {
+      try { localStorage.removeItem(temporaryActionStorageKey); } catch { /* 浏览器存储不可用。 */ }
+      return '';
+    }
+  }
+
+  function persistTemporaryAction() {
+    try { localStorage.setItem(temporaryActionStorageKey, temporaryActionJSON); }
+    catch { showMessage('浏览器本地存储不可用，临时动作暂时只保存在当前页面。', 'warning'); }
+  }
+
+  function clearTemporaryAction() {
+    temporaryActionJSON = '';
+    activeTemporaryAction = false;
+    try { localStorage.removeItem(temporaryActionStorageKey); } catch { /* 浏览器存储不可用。 */ }
+    renderTemporaryMotionButton();
+  }
 
   function renderTemporaryMotionButton() {
-    temporaryMotionButton.textContent = temporaryActionJSON ? '临时动作' : '未载入临时动作';
+    let motionName = '';
+    if (temporaryActionJSON) {
+      try { motionName = JSON.parse(temporaryActionJSON).name?.trim() ?? ''; } catch { /* 后续恢复时会清理无效快照。 */ }
+    }
+    temporaryMotionButton.textContent = temporaryActionJSON
+      ? `临时动作-${motionName || '未命名动作'}`
+      : '未载入临时动作';
     temporaryMotionButton.title = temporaryActionJSON ? '载入已保存的临时动作' : '将当前动作保存为临时动作';
+    temporaryMotionButton.setAttribute('aria-pressed', String(activeTemporaryAction));
   }
 
   function saveTemporaryAction() {
     if (!timeline) return;
-    temporaryActionJSON = timeline.exportJSON();
+    const nextJSON = timeline.exportJSON();
+    if (nextJSON !== temporaryActionJSON) {
+      temporaryActionJSON = nextJSON;
+      persistTemporaryAction();
+    }
     activeTemporaryAction = true;
     renderTemporaryMotionButton();
+  }
+
+  function restoreTemporaryAction() {
+    try {
+      editingSourceTime = null;
+      timeline.importJSON(temporaryActionJSON);
+      activeTemporaryAction = true;
+      renderTemporaryMotionButton();
+      syncMetadataFromTimeline();
+      render();
+      return true;
+    } catch (error) {
+      clearTemporaryAction();
+      showMessage(`本地临时动作无法载入，已清除失效数据：${error.message}`, 'warning');
+      return false;
+    }
   }
 
   function deactivateTemporaryAction() {
     setEditMode(false);
     activeTemporaryAction = false;
+    renderTemporaryMotionButton();
   }
 
   function syncMetadataFromTimeline() {
@@ -84,13 +149,12 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   function setEditMode(nextEditable) {
     if (nextEditable && !activeTemporaryAction) {
       if (temporaryActionJSON) {
-        timeline.importJSON(temporaryActionJSON);
-        activeTemporaryAction = true;
-        syncMetadataFromTimeline();
+        if (!restoreTemporaryAction()) saveTemporaryAction();
       } else saveTemporaryAction();
     }
     if (!nextEditable && editable) saveTemporaryAction();
     editable = Boolean(nextEditable);
+    if (!editable) editingSourceTime = null;
     editModeRadios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
     nameInput.disabled = !editable;
     descriptionInput.disabled = !editable;
@@ -121,8 +185,11 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     if (!timeline || !state) return;
     if (editable && activeTemporaryAction) saveTemporaryAction();
     if (document.activeElement !== nameInput) nameInput.value = state.name;
+    renderTemporaryMotionButton();
     const { time, duration, keyframes, status } = state;
-    const displayEnd = Math.max(1500, Math.ceil(duration / 500) * 500);
+    let at = null;
+    try { at = validDraftTime(); } catch { /* 输入过程中允许暂时留空。 */ }
+    const displayEnd = Math.max(1500, Math.ceil(Math.max(duration, at ?? 0, editingSourceTime ?? 0) / 500) * 500);
     const signature = `${displayEnd}:${keyframes.map((frame) => `${frame.time}:${frame.name ?? ''}`).join(',')}`;
     if (signature !== markerSignature) {
       markers.replaceChildren();
@@ -152,6 +219,11 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     scrub.value = String(time);
     scrub.disabled = keyframes.length === 0;
     scrub.setAttribute('aria-valuetext', `${Math.round(time)} 毫秒`);
+    const sourceExists = editingSourceTime !== null && keyframes.some((frame) => frame.time === editingSourceTime);
+    const targetConflict = at !== null && at !== editingSourceTime && keyframes.some((frame) => frame.time === at);
+    const showTarget = editable && sourceExists && at !== null && at !== editingSourceTime;
+    targetMarker.hidden = !showTarget;
+    if (showTarget) targetMarker.style.left = `${at / displayEnd * 100}%`;
     play.disabled = keyframes.length < 2 || status === 'playing';
     pause.disabled = status !== 'playing';
     stop.disabled = keyframes.length === 0;
@@ -160,25 +232,26 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     save.disabled = keyframes.length === 0;
     loop.checked = state.loop;
     speed.value = String(state.speed);
-    let at = null;
-    try { at = validDraftTime(); } catch { /* 输入过程中允许暂时留空。 */ }
     const exists = keyframes.some((frame) => frame.time === at);
-    add.textContent = exists ? '更新关键帧' : '添加关键帧';
+    update.disabled = !editable || !sourceExists || at === null || targetConflict;
+    update.title = targetConflict ? '目标时间已存在其他关键帧' : '更新所选关键帧及其目标时间';
+    add.textContent = exists || sourceExists ? '向后添加关键帧' : '添加关键帧';
+    add.title = exists || sourceExists
+      ? '从当前时间向后每隔 100ms 寻找空位置，不会覆盖已有关键帧'
+      : '在当前时间添加关键帧';
     add.disabled = !editable || at === null;
-    remove.disabled = !editable || !exists;
+    const removeTime = editingSourceTime ?? at;
+    remove.disabled = !editable || removeTime === null || !keyframes.some((frame) => frame.time === removeTime);
   }
   function action(fn) {
     if (!timeline) return;
     try { fn(); }
-    catch (error) { message.textContent = error.message; }
+    catch (error) { showMessage(error.message, 'warning'); }
   }
   function listen(element, event, fn) {
     element.addEventListener(event, fn, { signal: listeners.signal });
   }
   listen(draftTime, 'input', () => render());
-  editModeRadios.forEach((radio) => listen(radio, 'change', () => {
-    if (radio.checked) setEditMode(radio.value === 'editable');
-  }));
   listen(descriptionInput, 'input', () => action(() => timeline.setDescription(descriptionInput.value)));
   listen(nameInput, 'input', () => {
     if (nameInput.value.trim()) action(() => timeline.setName(nameInput.value));
@@ -186,45 +259,69 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
   listen(nameInput, 'change', () => {
     if (!nameInput.value.trim()) {
       nameInput.value = timeline?.getState().name ?? '';
-      message.textContent = '动作名称不能为空。';
+      showMessage('动作名称不能为空。', 'warning');
     } else nameInput.value = timeline?.getState().name ?? nameInput.value.trim();
   });
   listen(add, 'click', () => action(() => {
     const at = validDraftTime();
-    timeline.addKeyframe(at, undefined, draftName.value);
-    message.textContent = `已保存 ${at}ms 的完整姿态。下一帧可继续调整。`;
-    draftTime.value = String(at + 500);
+    const frames = timeline.getState().keyframes;
+    const occupied = new Set(frames.map((frame) => frame.time));
+    let insertAt = at;
+    if (occupied.has(insertAt) || editingSourceTime !== null) {
+      if (!Number.isSafeInteger(insertAt + 100)) throw new Error('无法在当前时间之后找到有效的关键帧位置');
+      insertAt += 100;
+    }
+    if (occupied.has(insertAt)) throw new Error('目标时间点已存在帧, 添加帧失败');
+    timeline.addKeyframe(insertAt, undefined, draftName.value);
+    editingSourceTime = null;
+    showMessage(insertAt === at
+      ? `已保存 ${insertAt}ms 的完整姿态。`
+      : `已向后添加关键帧至 ${insertAt}ms，未覆盖现有帧。`);
+    draftTime.value = String(insertAt);
     draftName.value = '';
     render();
   }));
-  listen(remove, 'click', () => action(() => {
+  listen(update, 'click', () => action(() => {
     const at = validDraftTime();
+    if (editingSourceTime === null) throw new Error('请先选择要更新的关键帧');
+    const previousTime = editingSourceTime;
+    timeline.updateKeyframe(previousTime, at, undefined, draftName.value);
+    editingSourceTime = at;
+    showMessage(previousTime === at ? `已更新 ${at}ms 的关键帧。` : `已将关键帧从 ${previousTime}ms 移到 ${at}ms。`);
+    render();
+  }));
+  listen(remove, 'click', () => action(() => {
+    const at = editingSourceTime ?? validDraftTime();
     timeline.removeKeyframe(at);
-    message.textContent = `已删除 ${at}ms 关键帧。`;
+    editingSourceTime = null;
+    showMessage(`已删除 ${at}ms 关键帧。`);
   }));
   listen(markers, 'click', (event) => action(() => {
     const button = event.target.closest('button[data-time]');
     if (!button) return;
+    editingSourceTime = Number(button.dataset.time);
     draftTime.value = button.dataset.time;
-    draftName.value = timeline.getState().keyframes.find((frame) => frame.time === Number(button.dataset.time))?.name ?? '';
-    timeline.seek(Number(button.dataset.time));
-    message.textContent = editable
+    draftName.value = timeline.getState().keyframes.find((frame) => frame.time === editingSourceTime)?.name ?? '';
+    timeline.seek(editingSourceTime);
+    render();
+    showMessage(editable
       ? '已预览此帧。调整姿态后点击“更新关键帧”保存修改。'
-      : '只读预览此帧；切换到“编辑”后可修改姿态并更新关键帧。';
+      : '只读预览此帧；切换到“编辑”后可修改姿态并更新关键帧。');
   }));
   listen(scrub, 'input', () => action(() => {
+    editingSourceTime = null;
     timeline.seek(Number(scrub.value));
     draftTime.value = String(Math.round(timeline.getState().time));
     render();
   }));
   listen(play, 'click', () => action(() => {
-    if (timeline.play()) message.textContent = '帧间线性插值播放；手动调整姿态会暂停。';
+    if (timeline.play()) showMessage('帧间线性插值播放；手动调整姿态会暂停。');
   }));
   listen(pause, 'click', () => action(() => timeline.pause()));
   listen(actionPause, 'click', () => pause.click());
   listen(stop, 'click', () => action(() => {
     timeline.stop();
-    message.textContent = '已回到起点姿态。';
+    showMessage('已回到起点姿态。');
   }));
   listen(actionStop, 'click', () => stop.click());
   listen(loop, 'change', () => action(() => timeline.setLoop(loop.checked)));
@@ -238,24 +335,25 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     anchor.download = 'hexapod-motion.json';
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    message.textContent = '已导出动作 JSON。刷新页面前请保存动作。';
+    showMessage(activeTemporaryAction
+      ? '已导出临时动作 JSON；临时动作已保存到浏览器本地存储。'
+      : '已导出动作 JSON。刷新页面前请保存动作。');
   }));
   listen(load, 'click', () => { if (timeline) file.click(); });
   listen(temporaryMotionButton, 'click', () => action(() => {
     if (!temporaryActionJSON) {
       saveTemporaryAction();
-      setEditMode(false);
-      message.textContent = '已将当前动作保存为临时动作。';
+    setEditMode(true);
+    onTemporaryActionActivate();
+      showMessage('已将当前动作保存为临时动作，并进入编辑状态。');
       return;
     }
     if (!activeTemporaryAction) {
-      timeline.importJSON(temporaryActionJSON);
-      activeTemporaryAction = true;
-      syncMetadataFromTimeline();
-      render();
+      if (!restoreTemporaryAction()) return;
     }
-    setEditMode(false);
-    message.textContent = '已载入临时动作，可切换到“编辑”继续修改。';
+    setEditMode(true);
+    onTemporaryActionActivate();
+    showMessage('已载入临时动作，当前为编辑状态。');
   }));
   listen(sampleOpen, 'click', () => {
     if (!timeline) return;
@@ -317,6 +415,7 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
       }
       setEditMode(false);
       activeTemporaryAction = false;
+      renderTemporaryMotionButton();
       timeline.importJSON(json);
       const imported = JSON.parse(timeline.exportJSON());
       nameInput.value = imported.name;
@@ -324,10 +423,10 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
       setEditMode(false);
       draftTime.value = String(timeline.getState().duration + 500);
       render();
-      message.textContent = `已载入「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧，可在时间轴预览或播放。`;
+      showMessage(`已载入「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧，可在时间轴预览或播放。`);
     } catch (error) {
       activeTemporaryAction = wasActiveTemporaryAction;
-      if (!disposed) message.textContent = `载入失败：${error.message}。原动作已保留。`;
+      if (!disposed) showMessage(`载入失败：${error.message}。原动作已保留。`, 'warning');
     } finally { file.value = ''; }
   });
   // 后台标签页暂停，避免返回时因大时间增量跳过整段动作。
@@ -338,20 +437,19 @@ export function createTimelinePanel({ onEditModeChange = () => {} } = {}) {
     [actionPause, actionStop].forEach((control) => { control.disabled = true; });
     [save, load, sampleOpen].forEach((control) => { control.disabled = true; });
     temporaryMotionButton.disabled = true;
-    message.textContent = text;
+    showMessage(text, text.startsWith('正在加载') ? 'info' : 'warning');
   }
   fail('正在加载机器人…');
   return {
     connect(nextTimeline) {
       timeline = nextTimeline;
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
-      editModeRadios.forEach((radio) => { radio.disabled = false; });
       actionPause.disabled = true;
       actionStop.disabled = timeline.getState().keyframes.length === 0;
       load.disabled = false;
       sampleOpen.disabled = false;
       temporaryMotionButton.disabled = false;
-      message.textContent = '当前为只读状态，可预览和播放；切换到“编辑”后可调整姿态与关键帧。';
+      showMessage('当前为只读状态，可预览和播放；切换到“编辑”后可调整姿态与关键帧。');
       descriptionInput.value = timeline.getState().description;
       nameInput.value = timeline.getState().name;
       renderTemporaryMotionButton();
