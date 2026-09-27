@@ -28,8 +28,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const play = panel.querySelector('#timeline-play');
   const pause = panel.querySelector('#timeline-pause');
   const stop = panel.querySelector('#timeline-stop');
-  const actionPause = document.querySelector('#action-pause');
-  const actionStop = document.querySelector('#action-stop');
+  const copyToTemporary = document.querySelector('#copy-to-temporary-motion');
   const loop = panel.querySelector('#timeline-loop');
   const speed = panel.querySelector('#timeline-speed');
   const scrub = panel.querySelector('#timeline-scrub');
@@ -40,6 +39,11 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const message = panel.querySelector('#timeline-message');
   const save = document.querySelector('#save-motion');
   const load = document.querySelector('#load-motion');
+  const loadConfirm = document.querySelector('#load-motion-confirm');
+  const loadConfirmTitle = document.querySelector('#load-motion-confirm-title');
+  const loadConfirmDescription = document.querySelector('#load-motion-confirm-description');
+  const loadCancel = document.querySelector('#load-motion-cancel');
+  const loadContinue = document.querySelector('#load-motion-continue');
   const file = document.querySelector('#motion-file');
   const sampleOpen = document.querySelector('#motion-sample-open');
   const samplePanel = document.querySelector('#motion-sample-panel');
@@ -61,6 +65,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   let temporaryActionJSON = readTemporaryAction();
   let activeTemporaryAction = false;
   let editingSourceTime = null;
+  let confirmAction = null;
 
   function showMessage(text, type = 'info') {
     message.textContent = text;
@@ -228,8 +233,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     play.disabled = keyframes.length < 2 || status === 'playing';
     pause.disabled = status !== 'playing';
     stop.disabled = keyframes.length === 0;
-    actionPause.disabled = status !== 'playing';
-    actionStop.disabled = keyframes.length === 0;
+    copyToTemporary.disabled = keyframes.length === 0;
     save.disabled = keyframes.length === 0;
     loop.checked = state.loop;
     speed.value = String(state.speed);
@@ -319,12 +323,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (timeline.play()) showMessage('帧间线性插值播放；手动调整姿态会暂停。');
   }));
   listen(pause, 'click', () => action(() => timeline.pause()));
-  listen(actionPause, 'click', () => pause.click());
   listen(stop, 'click', () => action(() => {
     timeline.stop();
     showMessage('已回到起点姿态。');
   }));
-  listen(actionStop, 'click', () => stop.click());
   listen(loop, 'change', () => action(() => timeline.setLoop(loop.checked)));
   listen(speed, 'change', () => action(() => timeline.setSpeed(Number(speed.value))));
   listen(save, 'click', () => action(() => {
@@ -340,7 +342,32 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       ? '已导出临时动作 JSON；临时动作已保存到浏览器本地存储。'
       : '已导出动作 JSON。刷新页面前请保存动作。');
   }));
-  listen(load, 'click', () => { if (timeline) file.click(); });
+  function showOverwriteConfirm(action) {
+    confirmAction = action;
+    loadConfirmTitle.textContent = action === 'load' ? '确认载入动作' : '确认复制动作';
+    loadConfirmDescription.textContent = action === 'load'
+      ? '载入动作会覆盖到临时动作, 是否继续'
+      : '当前动作会覆盖到临时动作, 是否继续';
+    loadConfirm.showModal();
+  }
+  listen(load, 'click', () => { if (timeline) showOverwriteConfirm('load'); });
+  listen(copyToTemporary, 'click', () => { if (timeline) showOverwriteConfirm('copy'); });
+  listen(loadCancel, 'click', () => loadConfirm.close());
+  listen(loadConfirm, 'close', () => { confirmAction = null; });
+  listen(loadContinue, 'click', () => {
+    const action = confirmAction;
+    confirmAction = null;
+    loadConfirm.close();
+    if (!timeline) return;
+    if (action === 'load') file.click();
+    if (action === 'copy') {
+      timeline.pause();
+      saveTemporaryAction();
+      setEditMode(true);
+      onTemporaryActionActivate();
+      showMessage('已将当前动作复制到临时动作，并保存到浏览器本地。');
+    }
+  });
   listen(temporaryMotionButton, 'click', () => action(() => {
     if (!temporaryActionJSON) {
       saveTemporaryAction();
@@ -406,6 +433,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const selected = file.files[0];
     if (!selected || !timeline) return;
     timeline.pause();
+    const wasEditable = editable;
     const wasActiveTemporaryAction = activeTemporaryAction;
     try {
       const json = await selected.text();
@@ -419,14 +447,16 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       renderTemporaryMotionButton();
       timeline.importJSON(json);
       const imported = JSON.parse(timeline.exportJSON());
-      nameInput.value = imported.name;
-      descriptionInput.value = imported.description ?? '';
-      setEditMode(false);
+      saveTemporaryAction();
+      syncMetadataFromTimeline();
+      setEditMode(true);
+      onTemporaryActionActivate();
       draftTime.value = String(timeline.getState().duration + 500);
       render();
-      showMessage(`已载入「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧，可在时间轴预览或播放。`);
+      showMessage(`已将「${imported.name}」的 ${timeline.getState().keyframes.length} 个关键帧载入临时动作，并保存到浏览器本地。`);
     } catch (error) {
       activeTemporaryAction = wasActiveTemporaryAction;
+      setEditMode(wasEditable);
       if (!disposed) showMessage(`载入失败：${error.message}。原动作已保留。`, 'warning');
     } finally { file.value = ''; }
   });
@@ -435,8 +465,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
 
   function fail(text) {
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
-    [actionPause, actionStop].forEach((control) => { control.disabled = true; });
-    [save, load, sampleOpen].forEach((control) => { control.disabled = true; });
+    [save, load, sampleOpen, copyToTemporary].forEach((control) => { control.disabled = true; });
     temporaryMotionButton.disabled = true;
     showMessage(text, text.startsWith('正在加载') ? 'info' : 'warning');
   }
@@ -445,8 +474,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     connect(nextTimeline) {
       timeline = nextTimeline;
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });
-      actionPause.disabled = true;
-      actionStop.disabled = timeline.getState().keyframes.length === 0;
+      copyToTemporary.disabled = timeline.getState().keyframes.length === 0;
       load.disabled = false;
       sampleOpen.disabled = false;
       temporaryMotionButton.disabled = false;

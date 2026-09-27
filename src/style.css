@@ -176,6 +176,16 @@ canvas {
 #timeline-message.info { color: #64748b; }
 #timeline-message.warning { color: #dc2626; font-weight: 600; }
 .motion-sample-panel { position: fixed; z-index: 100; right: 32px; bottom: 32px; display: flex; flex-direction: column; width: min(640px, 82vw); height: min(520px, 75vh); min-width: 320px; min-height: 220px; overflow: hidden; resize: both; border: 1px solid #d6deea; border-radius: 14px; background: #101827; color: #dbe6f4; box-shadow: 0 20px 60px rgb(15 23 42 / 35%); }
+.load-motion-confirm { box-sizing: border-box; position: fixed; inset: 0; width: min(400px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); margin: auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; color: #334155; box-shadow: 0 24px 70px rgb(15 23 42 / 22%); text-align: center; }
+.load-motion-confirm::backdrop { background: rgb(15 23 42 / 50%); backdrop-filter: blur(3px); }
+.load-motion-confirm h2 { margin: 0; color: #172033; font-size: 19px; }
+.load-motion-confirm p { margin: 12px 0 26px; font-size: 14px; line-height: 1.6; }
+.load-motion-confirm-actions { display: flex; justify-content: center; gap: 10px; }
+.load-motion-confirm-actions button { min-width: 104px; min-height: 40px; padding: 8px 15px; border: 1px solid #dbe3ee; border-radius: 9px; background: #fff; color: #475569; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.load-motion-confirm-actions button:hover { background: #f1f5f9; }
+.load-motion-confirm-actions #load-motion-continue { border-color: #2563eb; background: #2563eb; color: #fff; }
+.load-motion-confirm-actions #load-motion-continue:hover { background: #1d4ed8; }
+.load-motion-confirm-actions button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .motion-sample-panel[hidden] { display: none !important; }
 .motion-sample-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #29364a; background: #172235; cursor: move; touch-action: none; user-select: none; }
 .motion-sample-header h2 { margin: 0; color: #edf4ff; font-size: 13px; }

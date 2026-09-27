@@ -33,9 +33,8 @@
         <button type="button" data-action-mode="gait" aria-pressed="false">步态</button>
       </div>
       <section class="panel-section pose-section" aria-labelledby="pose-title">
-        <div class="section-heading"><h2 id="pose-title">关键帧动作</h2><div class="keyframe-transport" aria-label="关键帧播放控制">
-          <button id="action-pause" type="button" disabled>暂停</button>
-          <button id="action-stop" type="button" disabled>停止</button>
+        <div class="section-heading"><h2 id="pose-title">关键帧动作</h2><div class="keyframe-transport">
+          <button id="copy-to-temporary-motion" type="button" disabled>复制到临时动作</button>
         </div></div>
         <h3 class="action-subheading">单帧姿态</h3>
         <div id="pose-buttons" class="pose-buttons"></div>
@@ -141,6 +140,14 @@
       </div>
       <p id="timeline-message" class="info" role="status">正在加载机器人…</p>
     </section>
+    <dialog id="load-motion-confirm" class="load-motion-confirm" aria-labelledby="load-motion-confirm-title" aria-describedby="load-motion-confirm-description">
+      <h2 id="load-motion-confirm-title">确认载入动作</h2>
+      <p id="load-motion-confirm-description">载入动作会覆盖到临时动作, 是否继续</p>
+      <div class="load-motion-confirm-actions">
+        <button id="load-motion-cancel" type="button">取消</button>
+        <button id="load-motion-continue" type="button">继续载入</button>
+      </div>
+    </dialog>
     <section id="motion-sample-panel" class="motion-sample-panel" role="dialog" aria-labelledby="motion-sample-title" aria-modal="false" tabindex="-1" hidden>
       <header id="motion-sample-drag-handle" class="motion-sample-header">
         <div><h2 id="motion-sample-title">动作 JSON 样例</h2><span>只读 · 可复制</span></div>
