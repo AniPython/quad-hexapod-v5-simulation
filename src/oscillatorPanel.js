@@ -1,4 +1,5 @@
 import { oscillatorGaits, oscillatorServoOrder } from './oscillatorGaits.js';
+import { gaitOptions } from './gaits.js';
 
 export function createOscillatorPanel() {
   const panel = document.querySelector('#oscillator-panel');
@@ -99,6 +100,7 @@ export function createOscillatorPanel() {
       const parameters = oscillatorGaits[id];
       if (!parameters) throw new Error(`未知振荡器步态：${id}`);
       oscillator.setParameters(parameters, id);
+      oscillator.setMetadata(gaitOptions.find((option) => option.id === id)?.label ?? '自定义步态动作', '');
       oscillator.play();
       message.textContent = '已载入动作参数；可暂停后编辑数组。';
     },

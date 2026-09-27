@@ -10,6 +10,7 @@ import { createTimelinePanel } from './timelinePanel.js';
 import { createGaitPanel } from './gaitPanel.js';
 import { createOscillator } from './oscillator.js';
 import { createOscillatorPanel } from './oscillatorPanel.js';
+import { createCustomGaitPanel } from './customGaitPanel.js';
 import './style.css';
 
 const viewport = document.querySelector('#app');
@@ -51,6 +52,7 @@ const timelinePanel = createTimelinePanel({
   },
 });
 const oscillatorPanel = createOscillatorPanel();
+const customGaitPanel = createCustomGaitPanel();
 function pausePlayers() { timeline?.pause(); oscillator?.pause(); }
 const gaitPanel = createGaitPanel({
   onOscillatorPreset: (id) => oscillatorPanel.startPreset(id),
@@ -84,6 +86,7 @@ function setActionMode(mode, pause = true) {
   servoStatus.hidden = !keyframesActive;
   oscillatorActionPanel.hidden = keyframesActive;
   document.querySelector('#timeline-panel').hidden = !keyframesActive;
+  document.querySelector('#custom-gait-panel').hidden = keyframesActive;
   actionModeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.actionMode === mode)));
 }
 actionModeButtons.forEach((button) => button.addEventListener('click', () => setActionMode(button.dataset.actionMode)));
@@ -225,6 +228,7 @@ loader.load(
       timelinePanel.fail('关节初始化失败，时间轴暂不可用。');
       gaitPanel.fail();
       oscillatorPanel.fail();
+      customGaitPanel.fail();
       console.error('机器人关节绑定失败：', error);
     }
 
@@ -284,10 +288,12 @@ loader.load(
           onPose: (angles) => servoPanel.syncAngles(angles, '振荡器电机目标'),
           onChange: (state, reason) => {
             oscillatorPanel.render(state, reason);
+            customGaitPanel.render(state, reason);
             gaitPanel.renderOscillator(state);
           },
         });
         oscillatorPanel.connect(oscillator);
+        customGaitPanel.connect(oscillator);
         gaitPanel.renderOscillator(oscillator.getState());
         gaitPanel.connect(timeline, servoController, (angles) => servoPanel.syncAngles(angles));
 
@@ -302,6 +308,7 @@ loader.load(
         servoPanel.fail('物理关节未就绪，暂不可控制。');
         timelinePanel.fail('物理关节未就绪，暂不可播放。');
         oscillatorPanel.fail();
+        customGaitPanel.fail();
         gaitPanel.fail();
         console.error('Rapier 初始化失败：', error);
       }
@@ -314,6 +321,7 @@ loader.load(
     timelinePanel.fail('模型加载失败，时间轴暂不可用。');
     gaitPanel.fail();
     oscillatorPanel.fail();
+    customGaitPanel.fail();
     physicsStatus.textContent = '模型加载失败，无法建立碰撞体。';
     console.error('六足机器人模型加载失败，请确认 public/models/hexapod.glb 存在且为有效 GLB 文件。', error);
   },
@@ -373,6 +381,7 @@ if (import.meta.hot) {
     physics = null;
     timelinePanel.dispose();
     oscillatorPanel.dispose();
+    customGaitPanel.dispose();
     gaitPanel.dispose();
     timeline = null;
     oscillator = null;

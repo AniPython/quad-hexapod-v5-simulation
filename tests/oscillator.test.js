@@ -47,12 +47,34 @@ test('暂停续播、倍速和停止回到相位起点；参数快照和导入�
   engine.setSpeed(2); engine.play(); engine.tick(125); near(current.LFU, 95);
   engine.stop(); assert.equal(engine.getState().time, 0); near(current.LFU, 95);
   const saved = engine.exportJSON();
-  assert.deepEqual(Object.keys(JSON.parse(saved)), ['version', 'angleSpace', 'modelCalibration', 'period', 'amplitude', 'offset', 'phase']);
+  assert.deepEqual(Object.keys(JSON.parse(saved)), ['version', 'angleSpace', 'modelCalibration', 'name', 'description', 'period', 'amplitude', 'offset', 'phase']);
   engine.getState().parameters.period[0] = 5;
   assert.equal(engine.getState().parameters.period[0], 1000);
   assert.throws(() => engine.importJSON('{"period":[]}'));
   assert.equal(engine.exportJSON(), saved);
   engine.importJSON(saved); assert.equal(engine.exportJSON(), saved);
+});
+
+test('自定义步态可保存名称说明、定位预览并选择单次播放', () => {
+  let current;
+  const engine = createOscillator({ applyPose: pose => (current = pose) });
+  engine.setParameters(parameters());
+  engine.setMetadata('测试步态', '四组参数');
+  engine.seek(250);
+  near(current.LFU, 115);
+  assert.equal(engine.getState().time, 250);
+  engine.setLoop(false);
+  engine.play();
+  engine.tick(1000);
+  assert.equal(engine.getState().time, 1000);
+  assert.equal(engine.getState().status, 'stopped');
+  engine.play();
+  assert.equal(engine.getState().time, 0);
+  const json = engine.exportJSON();
+  engine.setMetadata('其他动作', '');
+  engine.importJSON(json);
+  assert.equal(engine.getState().name, '测试步态');
+  assert.equal(engine.getState().description, '四组参数');
 });
 
 test('关键帧和振荡器交替接管，暂停另一播放器且保留关键帧', () => {

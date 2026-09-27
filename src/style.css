@@ -140,15 +140,15 @@ canvas {
 #oscillator-panel :focus-visible, #gait-mode:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 
 /* 时间轴占据画布下方，右侧姿态面板继续独立滚动。 */
-#timeline-panel { grid-column: 1; grid-row: 2; box-sizing: border-box; height: 420px; max-height: none; min-width: 0; padding: 14px 20px; overflow: auto; border-top: 1px solid #dce1e7; background: #fff; font-size: 12px; }
+#timeline-panel, #custom-gait-panel { grid-column: 1; grid-row: 2; box-sizing: border-box; height: 420px; max-height: none; min-width: 0; padding: 14px 20px; overflow: auto; border-top: 1px solid #dce1e7; background: #fff; font-size: 12px; }
 .timeline-toolbar, .timeline-controls, .transport-controls, .keyframe-controls, .motion-files { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .timeline-toolbar { justify-content: space-between; }
 .timeline-toolbar h2 { margin: 0; font-size: 16px; color: #273444; }
-#timeline-panel button, #timeline-panel select, #keyframe-time { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 5px; padding: 6px 8px; font: inherit; }
-#timeline-panel button { cursor: pointer; }
-#timeline-panel button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
-#timeline-panel button:disabled, #timeline-panel select:disabled { opacity: 0.45; cursor: default; }
-#timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+#timeline-panel button, #timeline-panel select, #custom-gait-panel button, #custom-gait-panel select, #keyframe-time { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 5px; padding: 6px 8px; font: inherit; }
+#timeline-panel button, #custom-gait-panel button { cursor: pointer; }
+#timeline-panel button:hover:not(:disabled), #custom-gait-panel button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
+#timeline-panel button:disabled, #timeline-panel select:disabled, #custom-gait-panel button:disabled, #custom-gait-panel select:disabled { opacity: 0.45; cursor: default; }
+#timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible, #custom-gait-panel :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .timeline-track { margin: 14px 10px 6px; }
 #timeline-ticks { position: relative; height: 14px; color: #7b8794; }
 #timeline-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -161,7 +161,7 @@ canvas {
 #keyframe-target-marker { position: absolute; z-index: 3; top: 3px; width: 16px; height: 16px; box-sizing: border-box; border: 2px dashed #f97316; border-radius: 50%; background: #fff7ed; transform: translateX(-50%); pointer-events: none; }
 #keyframe-target-marker[hidden] { display: none; }
 #timeline-cursor { position: absolute; top: 0; height: 22px; width: 2px; background: #2563eb; pointer-events: none; }
-#timeline-scrub { display: block; width: 100%; margin: 0 0 10px; accent-color: #2563eb; }
+#timeline-scrub, #gait-timeline-scrub { display: block; width: 100%; margin: 0 0 10px; accent-color: #2563eb; }
 .timeline-controls { justify-content: flex-start; row-gap: 10px; }
 .keyframe-controls { margin-right: auto; }
 .transport-controls { margin-left: auto; }
@@ -243,18 +243,18 @@ canvas {
 .keyframe-transport button:disabled { opacity: .45; cursor: default; }
 
 /* 关键帧编辑区：角度调整、时间轴和文件操作保持在同一工作区。 */
-#timeline-panel { padding: 16px 20px 18px; background: #f8fafc; scrollbar-width: thin; }
+#timeline-panel, #custom-gait-panel { padding: 16px 20px 18px; background: #f8fafc; scrollbar-width: thin; }
 .timeline-toolbar { gap: 12px; padding-bottom: 14px; }
 .timeline-eyebrow { display: block; margin-bottom: 3px; color: #2563eb; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
 .timeline-toolbar h2 { font-size: 17px; letter-spacing: -.02em; }
 .motion-files { gap: 6px; }
-#timeline-panel .motion-files button { min-height: 32px; border-radius: 8px; padding: 6px 10px; font-weight: 600; }
+#timeline-panel .motion-files button, #custom-gait-panel .motion-files button { min-height: 32px; border-radius: 8px; padding: 6px 10px; font-weight: 600; }
 #timeline-panel .servo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 #timeline-panel .servo-grid .servo-row { padding: 6px 7px; border-color: #e5eaf1; background: #f8fafc; }
-#timeline-panel .motion-metadata { display: grid; flex: 1 1 400px; grid-template-columns: auto minmax(90px, .8fr) auto minmax(130px, 1.4fr); align-items: center; gap: 6px; min-width: 280px; }
-#timeline-panel .motion-metadata label { color: #64748b; white-space: nowrap; }
-#timeline-panel .motion-metadata input { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
-#timeline-panel .motion-metadata input:disabled { opacity: .55; }
+#timeline-panel .motion-metadata, #custom-gait-panel .motion-metadata { display: grid; flex: 1 1 400px; grid-template-columns: auto minmax(90px, .8fr) auto minmax(130px, 1.4fr); align-items: center; gap: 6px; min-width: 280px; }
+#timeline-panel .motion-metadata label, #custom-gait-panel .motion-metadata label { color: #64748b; white-space: nowrap; }
+#timeline-panel .motion-metadata input, #custom-gait-panel .motion-metadata input { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
+#timeline-panel .motion-metadata input:disabled, #custom-gait-panel .motion-metadata input:disabled { opacity: .55; }
 .edit-mode-switch { display: flex; flex: none; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; }
 .edit-mode-switch label { display: inline-flex; align-items: center; gap: 4px; color: #526176; white-space: nowrap; cursor: pointer; }
 .edit-mode-switch input { appearance: none; box-sizing: border-box; display: inline-grid; place-content: center; width: 15px; height: 15px; margin: 0; border: 1.5px solid #8292a8; border-radius: 50%; background: #fff; cursor: default; }
@@ -263,5 +263,19 @@ canvas {
 .edit-mode-switch input:checked::before { transform: scale(1); }
 .edit-mode-switch input:disabled { opacity: 1; }
 #timeline-panel .timeline-track { margin-top: 10px; }
-#timeline-panel .timeline-controls { padding-top: 6px; border-top: 1px solid #e7ebf0; }
-@media (max-width: 760px) { #timeline-panel { padding: 12px; } }
+#timeline-panel .timeline-controls, #custom-gait-panel .timeline-controls { padding-top: 6px; border-top: 1px solid #e7ebf0; }
+#custom-gait-panel[hidden] { display: none; }
+.gait-parameter-hint { margin: 0 0 7px; color: #64748b; line-height: 1.45; }
+.gait-parameter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.gait-parameter-grid label { min-width: 0; color: #334155; font-weight: 650; }
+.gait-parameter-grid label span { color: #64748b; font-weight: 400; }
+.gait-parameter-grid textarea { display: block; box-sizing: border-box; width: 100%; min-height: 46px; margin-top: 3px; padding: 5px 7px; resize: vertical; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; font: 11px/1.4 Consolas, monospace; }
+.gait-parameter-grid textarea:disabled { opacity: .7; }
+.gait-preview { display: flex; justify-content: space-between; margin: 10px 0 3px; color: #64748b; font-variant-numeric: tabular-nums; }
+#custom-gait-panel .timeline-controls { min-height: 38px; }
+#custom-gait-panel #gait-apply { margin-right: auto; font-weight: 650; }
+#gait-timeline-message { margin: 9px 0 0; }
+#gait-timeline-message.warning { color: #dc2626; font-weight: 600; }
+.gait-json-dialog { width: min(720px, calc(100vw - 32px)); text-align: left; }
+.gait-json-dialog pre { max-height: 55vh; overflow: auto; padding: 12px; border-radius: 8px; background: #101827; color: #dbe6f4; font: 12px/1.5 Consolas, monospace; }
+@media (max-width: 760px) { #timeline-panel, #custom-gait-panel { padding: 12px; } .gait-parameter-grid { grid-template-columns: 1fr; } }
