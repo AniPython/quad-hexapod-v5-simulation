@@ -188,13 +188,17 @@ public/models/   放置 hexapod.glb 模型文件
 
 关键帧模式每 1800ms 向左或向右移动 0.02 模型单位，保持身体朝向；横移量作为可选 `rootMotion.lateralPerCycle` 随动作 JSON 保存，旧文件仍兼容。振荡器模式保持原地预览，四组参数仍在 `src/oscillatorGaits.js`，周期单位为毫秒，其余三个数组均使用角度。
 
-在右侧“步态动作”中选择“正弦振荡器”，再点击前进、后退、左转或右转。也可以直接编辑四个 JSON 数组，点击“应用并播放”。每个数组必须有 12 个数字，固定顺序为：
+在右侧“步态动作(振荡器)”中选择内置步态；下方“自定义步态动作”面板可预览、播放和编辑周期、振幅、偏移、相位。每组按以下 3 行 4 列排列，输入框只接受整数，内置参数显示时四舍五入：
+
+右侧“临时步态”按钮首次点击会把当前步态保存到浏览器本地存储；之后按钮显示 `临时步态-<动作名称>`，再次点击可载入并编辑。载入动作文件也会更新临时步态。
 
 ```text
-LFU, LFD, LMU, LMD, LBU, LBD, RFU, RFD, RMU, RMD, RBU, RBD
+LFD, LFU, RFU, RFD
+LMU, LMD, RMU, RMD
+LBD, LBU, RBU, RBD
 ```
 
-参数定义在 `src/oscillatorGaits.js`，计算和播放器位于 `src/oscillator.js`，编辑界面位于 `src/oscillatorPanel.js`。
+参数定义在 `src/oscillatorGaits.js`，计算和播放器位于 `src/oscillator.js`，编辑界面位于 `src/customGaitPanel.js`。保存的 JSON 数组仍使用振荡器内部顺序：`LFU, LFD, LMU, LMD, LBU, LBD, RFU, RFD, RMU, RMD, RBU, RBD`。
 
 | 参数 | 单位 | 含义 |
 | --- | --- | --- |
@@ -211,7 +215,7 @@ angle = 90 + offset[i]
 
 这里的 offset 是波形中心偏移，与 `robotConfig.offset` 的模型校准偏移不同。输出为统一的逻辑关节角度，通过原有舵机控制层映射到 Three.js。整条波形的 `90 + offset ± |amplitude|` 必须在对应舵机允许范围内；错误参数会整组拒绝，保留原参数。
 
-12 个振荡器共享连续播放时间，但各自使用自己的周期，因此支持不同周期。支持暂停续播、0.25～4 倍速；停止回到时间 0 对应的相位姿态。编辑数组会暂停，应用后从时间 0 开始。使用“保存参数 / 载入参数”读写包含四个数组及 `version: 3`、`angleSpace: "logical"`、`modelCalibration: "hexapod-crouched-90-v1"` 标记的 JSON 文件。
+12 个振荡器共享连续播放时间，但各自使用自己的周期，因此支持不同周期。支持暂停续播、0.25～4 倍速；停止回到时间 0 对应的相位姿态。编辑参数会暂停，点击“应用参数”后从时间 0 开始。使用“保存动作 / 载入动作”读写包含四个数组及 `version: 3`、`angleSpace: "logical"`、`modelCalibration: "hexapod-crouched-90-v1"` 标记的 JSON 文件。
 
 振荡器直接实时计算角度，不生成或覆盖关键帧。两种播放器互斥，手动调整舵机或选择姿态也会暂停播放。下方时间轴仍用于关键帧，操作时间轴会切回关键帧模式。振荡器模式持续运行各条波形，当前仅原地预览关节运动，没有加入身体位移或动力学驱动。六个内置动作是可调整的初始参数，实机效果仍取决于装配和校准。
 

@@ -47,41 +47,10 @@
       <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
       <section class="gait-section panel-section" aria-labelledby="gait-title">
         <div class="section-heading"><h2 id="gait-title">步态动作(振荡器)</h2><span>周期运动</span></div>
+        <h3 class="action-subheading">内置步态</h3>
         <div id="oscillator-gait-buttons" class="pose-buttons"></div>
-        <section id="oscillator-panel" aria-label="振荡器参数与播放">
-          <p class="oscillator-hint">电机目标 · 独立周期 · 暂停后继续保持目标</p>
-          <div class="oscillator-transport">
-            <button id="oscillator-play" type="button" disabled>播放</button>
-            <button id="oscillator-pause" type="button" disabled>暂停</button>
-            <button id="oscillator-stop" type="button" disabled>停止</button>
-            <label for="oscillator-speed">速度</label>
-            <select id="oscillator-speed" disabled>
-              <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
-              <option value="1" selected>1×</option><option value="1.5">1.5×</option>
-              <option value="2">2×</option><option value="4">4×</option>
-            </select>
-          </div>
-          <output id="oscillator-status">0ms · 已停止 · 1×</output>
-          <details class="oscillator-editor" open>
-            <summary>编辑四个 12 位数组</summary>
-            <p class="oscillator-hint">数组顺序（索引 0～11）：<code id="oscillator-order"></code></p>
-            <label for="oscillator-period">period · 周期（ms，大于 0）</label>
-            <textarea id="oscillator-period" rows="3" spellcheck="false" disabled></textarea>
-            <label for="oscillator-amplitude">amplitude · 振幅（°）</label>
-            <textarea id="oscillator-amplitude" rows="3" spellcheck="false" disabled></textarea>
-            <label for="oscillator-offset">offset · 相对 90° 的偏移（°）</label>
-            <textarea id="oscillator-offset" rows="3" spellcheck="false" disabled></textarea>
-            <label for="oscillator-phase">phase · 初始相位（°）</label>
-            <textarea id="oscillator-phase" rows="3" spellcheck="false" disabled></textarea>
-            <button id="oscillator-apply" type="button" disabled>应用并播放</button>
-          </details>
-          <div class="oscillator-files">
-            <button id="oscillator-save" type="button" disabled>保存参数</button>
-            <button id="oscillator-load" type="button" disabled>载入参数</button>
-            <input id="oscillator-file" type="file" accept=".json,application/json" hidden />
-          </div>
-          <p id="oscillator-message" role="status">机器人加载后可使用振荡器。</p>
-        </section>
+        <h3 class="action-subheading">临时步态</h3>
+        <button id="temporary-gait" class="temporary-motion-button" type="button" disabled>未载入</button>
       </section>
     </aside>
     <section id="timeline-panel" aria-labelledby="timeline-title">
@@ -160,12 +129,12 @@
           <input id="gait-motion-file" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
-      <p class="gait-parameter-hint">12 个舵机按 LFU、LFD、LMU、LMD、LBU、LBD、RFU、RFD、RMU、RMD、RBU、RBD 排列；每项输入 12 位数组。</p>
+      <p class="gait-parameter-hint">每组按左前、右前／左中、右中／左后、右后的顺序设置 12 个舵机；显示值已四舍五入，编辑时请输入整数。</p>
       <div class="gait-parameter-grid">
-        <label for="gait-period">周期 <span>ms · 大于 0</span><textarea id="gait-period" rows="2" spellcheck="false" disabled></textarea></label>
-        <label for="gait-amplitude">振幅 <span>°</span><textarea id="gait-amplitude" rows="2" spellcheck="false" disabled></textarea></label>
-        <label for="gait-offset">偏移 <span>° · 相对 90°</span><textarea id="gait-offset" rows="2" spellcheck="false" disabled></textarea></label>
-        <label for="gait-phase">相位 <span>°</span><textarea id="gait-phase" rows="2" spellcheck="false" disabled></textarea></label>
+        <fieldset class="gait-parameter"><legend>周期 <span>ms · 大于 0</span></legend><div id="gait-period" class="gait-input-grid"></div></fieldset>
+        <fieldset class="gait-parameter"><legend>振幅 <span>°</span></legend><div id="gait-amplitude" class="gait-input-grid"></div></fieldset>
+        <fieldset class="gait-parameter"><legend>偏移 <span>° · 相对 90°</span></legend><div id="gait-offset" class="gait-input-grid"></div></fieldset>
+        <fieldset class="gait-parameter"><legend>相位 <span>°</span></legend><div id="gait-phase" class="gait-input-grid"></div></fieldset>
       </div>
       <div class="gait-preview"><span id="gait-preview-time">0ms</span><span id="gait-preview-duration">周期预览</span></div>
       <input id="gait-timeline-scrub" type="range" min="0" max="1800" step="any" value="0" aria-label="步态预览时间" disabled />

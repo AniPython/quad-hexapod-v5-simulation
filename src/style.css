@@ -124,20 +124,7 @@ canvas {
 #gait-status { margin: 9px 1px; font-size: 11px; line-height: 1.5; }
 #restore-motion { width: 100%; padding: 8px; border: 1px solid #dbe4f0; border-radius: 8px; background: #f8fafc; color: #42526b; font-size: 12px; cursor: pointer; }
 #restore-motion:disabled { opacity: 0.45; cursor: default; }
-.gait-section #oscillator-panel { display: block; }
-#oscillator-gait-buttons { margin: 10px 0 14px; }
-.oscillator-hint, #oscillator-message { font-size: 12px; line-height: 1.6; }
-#oscillator-order { display: block; overflow-wrap: anywhere; margin-top: 4px; }
-.oscillator-transport, .oscillator-files { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
-#oscillator-panel button, #oscillator-panel select { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; color: #334155; background: #f8fafc; cursor: pointer; font: inherit; font-size: 12px; }
-#oscillator-panel button:disabled { opacity: 0.45; cursor: default; }
-#oscillator-panel button:hover:not(:disabled) { border-color: #2563eb; }
-#oscillator-status { display: block; margin: 10px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
-.oscillator-editor summary { cursor: pointer; font-size: 13px; margin: 12px 0; }
-.oscillator-editor label { display: block; margin: 10px 0 4px; font-size: 12px; }
-.oscillator-editor textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 58px; border: 1px solid #cbd5e1; border-radius: 5px; padding: 7px; color: #334155; background: #f8fafc; font: 12px/1.6 monospace; }
-#oscillator-panel #oscillator-apply { width: 100%; margin: 10px 0; background: #2563eb; border-color: #2563eb; color: #fff; }
-#oscillator-panel :focus-visible, #gait-mode:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+#oscillator-gait-buttons { margin: 10px 0 0; }
 
 /* 时间轴占据画布下方，右侧姿态面板继续独立滚动。 */
 #timeline-panel, #custom-gait-panel { grid-column: 1; grid-row: 2; box-sizing: border-box; height: 420px; max-height: none; min-width: 0; padding: 14px 20px; overflow: auto; border-top: 1px solid #dce1e7; background: #fff; font-size: 12px; }
@@ -148,7 +135,7 @@ canvas {
 #timeline-panel button, #custom-gait-panel button { cursor: pointer; }
 #timeline-panel button:hover:not(:disabled), #custom-gait-panel button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
 #timeline-panel button:disabled, #timeline-panel select:disabled, #custom-gait-panel button:disabled, #custom-gait-panel select:disabled { opacity: 0.45; cursor: default; }
-#timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible, #custom-gait-panel :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+#timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible, #custom-gait-panel :focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 .timeline-track { margin: 14px 10px 6px; }
 #timeline-ticks { position: relative; height: 14px; color: #7b8794; }
 #timeline-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -266,11 +253,15 @@ canvas {
 #timeline-panel .timeline-controls, #custom-gait-panel .timeline-controls { padding-top: 6px; border-top: 1px solid #e7ebf0; }
 #custom-gait-panel[hidden] { display: none; }
 .gait-parameter-hint { margin: 0 0 7px; color: #64748b; line-height: 1.45; }
-.gait-parameter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-.gait-parameter-grid label { min-width: 0; color: #334155; font-weight: 650; }
-.gait-parameter-grid label span { color: #64748b; font-weight: 400; }
-.gait-parameter-grid textarea { display: block; box-sizing: border-box; width: 100%; min-height: 46px; margin-top: 3px; padding: 5px 7px; resize: vertical; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; font: 11px/1.4 Consolas, monospace; }
-.gait-parameter-grid textarea:disabled { opacity: .7; }
+.gait-parameter-grid { display: grid; grid-template-columns: repeat(4, minmax(250px, 1fr)); gap: 12px; overflow-x: auto; }
+.gait-parameter { min-width: 0; margin: 0; padding: 5px 8px 8px; border: 1px solid #dce3ec; border-radius: 8px; background: #fff; }
+.gait-parameter legend { padding: 0 4px; color: #334155; font-weight: 650; }
+.gait-parameter legend span { color: #64748b; font-weight: 400; }
+.gait-input-grid { display: grid; grid-template-columns: repeat(4, minmax(54px, 1fr)); gap: 6px; overflow-x: auto; }
+.gait-input-grid input { box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 2px 4px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #334155; font: 11px Consolas, monospace; appearance: textfield; }
+.gait-input-grid input::-webkit-inner-spin-button, .gait-input-grid input::-webkit-outer-spin-button { appearance: none; }
+.gait-input-grid input::placeholder { color: #94a3b8; font: 9px system-ui, sans-serif; opacity: 1; }
+.gait-input-grid input:disabled { opacity: .7; }
 .gait-preview { display: flex; justify-content: space-between; margin: 10px 0 3px; color: #64748b; font-variant-numeric: tabular-nums; }
 #custom-gait-panel .timeline-controls { min-height: 38px; }
 #custom-gait-panel #gait-apply { margin-right: auto; font-weight: 650; }
@@ -278,4 +269,4 @@ canvas {
 #gait-timeline-message.warning { color: #dc2626; font-weight: 600; }
 .gait-json-dialog { width: min(720px, calc(100vw - 32px)); text-align: left; }
 .gait-json-dialog pre { max-height: 55vh; overflow: auto; padding: 12px; border-radius: 8px; background: #101827; color: #dbe6f4; font: 12px/1.5 Consolas, monospace; }
-@media (max-width: 760px) { #timeline-panel, #custom-gait-panel { padding: 12px; } .gait-parameter-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { #timeline-panel, #custom-gait-panel { padding: 12px; } }

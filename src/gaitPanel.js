@@ -111,6 +111,11 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
       render(timeline.getState());
     },
     render, renderOscillator, setMode, resetToDefaultMode,
+    activateCustomOscillator() {
+      selectionSuppressed = false;
+      mode = 'oscillator';
+      renderOscillator(oscillatorState);
+    },
     clearSelection() {
       selectionSuppressed = true;
       buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
