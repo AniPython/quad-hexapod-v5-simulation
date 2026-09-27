@@ -143,8 +143,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       console.error(error);
     }
   }
-  reset.disabled = true;
-
   function showAngle(name, angle) {
     const { slider, output } = rows.get(name);
     slider.value = String(angle);
@@ -154,7 +152,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
   }
   function fail(message) {
     rows.forEach(({ slider }) => { slider.disabled = true; });
-    reset.disabled = true;
     poseButtons.forEach((button) => { button.disabled = true; });
     status.textContent = message;
   }
@@ -204,13 +201,14 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     }
   }
   function onReset() {
-    if (!controller || !editable) return;
     try {
       poseSelectionSuppressed = false;
       onBeforeEdit();
-      Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
-      markPose('lieDown');
-      status.textContent = '已回到初始状态 · 世界原点 · 全部舵机 90°';
+      if (controller) {
+        Object.entries(controller.resetAllAngles()).forEach(([name, angle]) => showAngle(name, angle));
+        markPose('lieDown');
+        status.textContent = '已回到初始状态 · 世界原点 · 全部舵机 90°';
+      }
       onResetAll();
     } catch (error) {
       fail('初始状态恢复失败，请查看控制台。');
@@ -244,7 +242,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       container.querySelectorAll('.servo-reset-button, .servo-link-button').forEach((button) => {
         button.disabled = !controlsEnabled;
       });
-      reset.disabled = !controlsEnabled;
     },
     clearPoseSelection() {
       poseSelectionSuppressed = true;
@@ -265,7 +262,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       poseContainer.removeEventListener('click', onPose);
       controller = null;
       rows.forEach(({ slider }) => { slider.disabled = true; });
-      reset.disabled = true;
       poseButtons.forEach((button) => { button.disabled = true; });
     },
   };

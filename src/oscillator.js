@@ -128,18 +128,21 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ version: 3, angleSpace, modelCalibration, name, description, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ name, description, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
     const validated = validateOscillatorParameters(data);
-    const legacy = !Object.hasOwn(data, 'version') && !Object.hasOwn(data, 'angleSpace');
-    if (!legacy && (![2, 3].includes(data.version) || data.angleSpace !== angleSpace
+    const tagged = ['version', 'angleSpace', 'modelCalibration'].some((field) => Object.hasOwn(data, field));
+    const currentBare = !tagged && Object.hasOwn(data, 'name');
+    if (tagged && (![2, 3].includes(data.version) || data.angleSpace !== angleSpace
       || (data.version === 3 && data.modelCalibration !== modelCalibration))) {
       throw new Error('振荡器文件版本或角度约定无效');
     }
+    if (!tagged && !currentBare && Object.hasOwn(data, 'description')) throw new Error('步态文件缺少动作名称');
+    const legacy = !tagged && !currentBare;
     const logical = legacy ? legacyOscillatorsToLogical(validated, oscillatorServoOrder) : validated;
-    const current = data.version === 3 ? logical : previousModelOscillatorsToCurrent(logical, oscillatorServoOrder);
-    if (data.version !== 3) {
+    const current = currentBare || data.version === 3 ? logical : previousModelOscillatorsToCurrent(logical, oscillatorServoOrder);
+    if (!currentBare && data.version !== 3) {
       try { validateOscillatorParameters(current); }
       catch (error) { throw new Error(`旧振荡器换算到新版趴下零位后超出范围，请调整 offset：${error.message}`); }
     }

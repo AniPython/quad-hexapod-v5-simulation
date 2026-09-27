@@ -15,7 +15,7 @@
         <h1 id="servo-panel-title">动作控制</h1>
         <p class="panel-description">选择关键帧姿态、步态或正弦动作。</p>
       </header>
-      <button id="reset-all" type="button" disabled>回到起点</button>
+      <button id="reset-all" type="button">回到起点</button>
       <section class="physics-panel panel-section" aria-label="物理与调试">
         <div class="section-heading"><h2>物理与调试</h2><span>仿真设置</span></div>
         <label class="physics-switch" for="physics-enabled">
@@ -46,7 +46,9 @@
       </section>
       <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
       <section class="gait-section panel-section" aria-labelledby="gait-title">
-        <div class="section-heading"><h2 id="gait-title">步态动作(振荡器)</h2><span>周期运动</span></div>
+        <div class="section-heading"><h2 id="gait-title">步态动作(振荡器)</h2><div class="keyframe-transport">
+          <button id="copy-to-temporary-gait" type="button" disabled>复制到临时动作</button>
+        </div></div>
         <h3 class="action-subheading">内置步态</h3>
         <div id="oscillator-gait-buttons" class="pose-buttons"></div>
         <h3 class="action-subheading">临时步态</h3>
@@ -129,12 +131,48 @@
           <input id="gait-motion-file" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
-      <p class="gait-parameter-hint">每组按左前、右前／左中、右中／左后、右后的顺序设置 12 个舵机；显示值已四舍五入，编辑时请输入整数。</p>
+      <p class="gait-parameter-hint">每组按左前、右前／左中、右中／左后、右后的顺序设置 12 个舵机；显示值已四舍五入，编辑时请输入整数。勾选舵机后可在组底部批量设置。</p>
       <div class="gait-parameter-grid">
-        <fieldset class="gait-parameter"><legend>周期 <span>ms · 大于 0</span></legend><div id="gait-period" class="gait-input-grid"></div></fieldset>
-        <fieldset class="gait-parameter"><legend>振幅 <span>°</span></legend><div id="gait-amplitude" class="gait-input-grid"></div></fieldset>
-        <fieldset class="gait-parameter"><legend>偏移 <span>° · 相对 90°</span></legend><div id="gait-offset" class="gait-input-grid"></div></fieldset>
-        <fieldset class="gait-parameter"><legend>相位 <span>°</span></legend><div id="gait-phase" class="gait-input-grid"></div></fieldset>
+        <fieldset class="gait-parameter">
+          <legend>周期 <span>ms · 大于 0</span></legend>
+          <div id="gait-period" class="gait-input-grid"></div>
+          <div class="gait-batch-controls">
+            <label for="gait-period-batch">批量</label>
+            <button type="button" data-gait-select-all disabled>全选</button>
+            <button type="button" data-gait-select-none disabled>全不选</button>
+            <input id="gait-period-batch" type="number" step="1" inputmode="numeric" aria-label="周期批量设置" disabled />
+          </div>
+        </fieldset>
+        <fieldset class="gait-parameter">
+          <legend>振幅 <span>°</span></legend>
+          <div id="gait-amplitude" class="gait-input-grid"></div>
+          <div class="gait-batch-controls">
+            <label for="gait-amplitude-batch">批量</label>
+            <button type="button" data-gait-select-all disabled>全选</button>
+            <button type="button" data-gait-select-none disabled>全不选</button>
+            <input id="gait-amplitude-batch" type="number" step="1" inputmode="numeric" aria-label="振幅批量设置" disabled />
+          </div>
+        </fieldset>
+        <fieldset class="gait-parameter">
+          <legend>偏移 <span>° · 相对 90°</span></legend>
+          <div id="gait-offset" class="gait-input-grid"></div>
+          <div class="gait-batch-controls">
+            <label for="gait-offset-batch">批量</label>
+            <button type="button" data-gait-select-all disabled>全选</button>
+            <button type="button" data-gait-select-none disabled>全不选</button>
+            <input id="gait-offset-batch" type="number" step="1" inputmode="numeric" aria-label="偏移批量设置" disabled />
+          </div>
+        </fieldset>
+        <fieldset class="gait-parameter">
+          <legend>相位 <span>°</span></legend>
+          <div id="gait-phase" class="gait-input-grid"></div>
+          <div class="gait-batch-controls">
+            <label for="gait-phase-batch">批量</label>
+            <button type="button" data-gait-select-all disabled>全选</button>
+            <button type="button" data-gait-select-none disabled>全不选</button>
+            <input id="gait-phase-batch" type="number" step="1" inputmode="numeric" aria-label="相位批量设置" disabled />
+          </div>
+        </fieldset>
       </div>
       <div class="gait-preview"><span id="gait-preview-time">0ms</span><span id="gait-preview-duration">周期预览</span></div>
       <input id="gait-timeline-scrub" type="range" min="0" max="1800" step="any" value="0" aria-label="步态预览时间" disabled />
@@ -155,10 +193,26 @@
       </div>
       <p id="gait-timeline-message" class="info" role="status">正在加载机器人…</p>
     </section>
-    <dialog id="gait-json-dialog" class="load-motion-confirm gait-json-dialog" aria-labelledby="gait-json-title">
-      <h2 id="gait-json-title">步态动作 JSON</h2>
-      <pre><code id="gait-json-code"></code></pre>
-      <button id="gait-json-close" type="button">关闭</button>
+    <section id="gait-json-panel" class="motion-sample-panel" role="dialog" aria-labelledby="gait-json-title" aria-modal="false" tabindex="-1" hidden>
+      <header id="gait-json-drag-handle" class="motion-sample-header">
+        <div><h2 id="gait-json-title">步态动作 JSON</h2><span>只读 · 可复制</span></div>
+        <button id="gait-json-close" class="motion-sample-close" type="button" aria-label="关闭步态动作 JSON" title="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="motion-sample-content">
+        <button id="gait-json-copy" class="motion-sample-copy" type="button">复制 JSON</button>
+        <pre><code id="gait-json-code" class="json-code"></code></pre>
+        <p id="gait-json-status" class="motion-sample-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <dialog id="copy-gait-confirm" class="load-motion-confirm" aria-labelledby="copy-gait-confirm-title" aria-describedby="copy-gait-confirm-description">
+      <h2 id="copy-gait-confirm-title">确认复制步态</h2>
+      <p id="copy-gait-confirm-description">当前步态会覆盖临时步态，是否继续？</p>
+      <div class="load-motion-confirm-actions">
+        <button id="copy-gait-cancel" type="button">取消</button>
+        <button id="copy-gait-continue" type="button">继续复制</button>
+      </div>
     </dialog>
     <dialog id="load-motion-confirm" class="load-motion-confirm" aria-labelledby="load-motion-confirm-title" aria-describedby="load-motion-confirm-description">
       <h2 id="load-motion-confirm-title">确认载入动作</h2>
@@ -171,14 +225,14 @@
     <section id="motion-sample-panel" class="motion-sample-panel" role="dialog" aria-labelledby="motion-sample-title" aria-modal="false" tabindex="-1" hidden>
       <header id="motion-sample-drag-handle" class="motion-sample-header">
         <div><h2 id="motion-sample-title">动作 JSON 样例</h2><span>只读 · 可复制</span></div>
-        <button id="motion-sample-close" type="button" aria-label="关闭动作样例" title="关闭">
+        <button id="motion-sample-close" class="motion-sample-close" type="button" aria-label="关闭动作样例" title="关闭">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </header>
       <div class="motion-sample-content">
-        <button id="motion-sample-copy" type="button">复制 JSON</button>
+        <button id="motion-sample-copy" class="motion-sample-copy" type="button">复制 JSON</button>
         <pre><code id="motion-sample-code" class="json-code"></code></pre>
-        <p id="motion-sample-status" role="status" aria-live="polite"></p>
+        <p id="motion-sample-status" class="motion-sample-status" role="status" aria-live="polite"></p>
       </div>
     </section>
     <script type="module" src="/src/main.js"></script>

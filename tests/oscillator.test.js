@@ -47,7 +47,7 @@ test('暂停续播、倍速和停止回到相位起点；参数快照和导入�
   engine.setSpeed(2); engine.play(); engine.tick(125); near(current.LFU, 95);
   engine.stop(); assert.equal(engine.getState().time, 0); near(current.LFU, 95);
   const saved = engine.exportJSON();
-  assert.deepEqual(Object.keys(JSON.parse(saved)), ['version', 'angleSpace', 'modelCalibration', 'name', 'description', 'period', 'amplitude', 'offset', 'phase']);
+  assert.deepEqual(Object.keys(JSON.parse(saved)), ['name', 'description', 'period', 'amplitude', 'offset', 'phase']);
   engine.getState().parameters.period[0] = 5;
   assert.equal(engine.getState().parameters.period[0], 1000);
   assert.throws(() => engine.importJSON('{"period":[]}'));
