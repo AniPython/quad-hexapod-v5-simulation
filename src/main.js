@@ -78,8 +78,10 @@ const actionModeButtons = [...document.querySelectorAll('[data-action-mode]')];
 const keyframeActionPanel = document.querySelector('.pose-section');
 const oscillatorActionPanel = document.querySelector('.gait-section');
 const servoStatus = document.querySelector('#servo-status');
+let activeActionMode = 'keyframes';
 function setActionMode(mode, pause = true) {
   if (pause) pausePlayers();
+  activeActionMode = mode;
   const keyframesActive = mode === 'keyframes';
   gaitPanel.setMode(keyframesActive ? 'keyframes' : 'oscillator');
   keyframeActionPanel.hidden = !keyframesActive;
@@ -93,7 +95,6 @@ actionModeButtons.forEach((button) => button.addEventListener('click', () => set
 setActionMode('keyframes', false);
 
 function resetSceneToOrigin() {
-  setActionMode('keyframes');
   timelinePanel.deactivateTemporaryAction();
   pausePlayers();
   gaitPanel.resetToDefaultMode();
@@ -111,6 +112,8 @@ function resetSceneToOrigin() {
   camera.position.copy(initialCameraPosition);
   controls.update();
   if (timeline) timelinePanel.render(timeline.getState());
+  // 复位时间轴会切换内部播放模式，随后恢复用户当前查看的动作页面。
+  setActionMode(activeActionMode, false);
 }
 
 // 创建浅灰色场景。
