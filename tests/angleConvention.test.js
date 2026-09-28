@@ -46,7 +46,7 @@ test('旧关键帧迁移一次，保存新版后重载不重复翻转，保留�
 });
 
 test('旧振荡器完整波形转换，正负振幅和偏移均保持；新版不二次转换', () => {
-  const old = { period: Array.from({ length: 12 }, (_, i) => 1000 + i * 100), amplitude: Array.from({ length: 12 }, (_, i) => i % 2 ? -20 : 20), offset: oscillatorServoOrder.map(name => name.endsWith('D') ? (name.startsWith('L') ? -45 : 45) : -10), phase: Array.from({ length: 12 }, (_, i) => i * 30) };
+  const old = { servoOrder: oscillatorServoOrder, period: Array.from({ length: 12 }, (_, i) => 1000 + i * 100), amplitude: Array.from({ length: 12 }, (_, i) => i % 2 ? -20 : 20), offset: oscillatorServoOrder.map(name => name.endsWith('D') ? (name.startsWith('L') ? -45 : 45) : -10), phase: Array.from({ length: 12 }, (_, i) => i * 30) };
   const oscillator = createOscillator({ applyPose: pose => pose });
   oscillator.importJSON(JSON.stringify(old));
   for (const t of [0, 125, 700, 2400]) {
@@ -73,7 +73,7 @@ test('旧版 logical 动作换算到趴下零位一次；越界或错误标定�
 
   const oscillator = createOscillator({ applyPose: pose => pose });
   const current = oscillator.getState().parameters;
-  const previous = {...current, offset: current.offset.map((v, i) => v + previousModelAngleShift[oscillatorServoOrder[i]])};
+  const previous = {...current, servoOrder: oscillatorServoOrder, offset: current.offset.map((v, i) => v + previousModelAngleShift[oscillatorServoOrder[i]])};
   oscillator.importJSON(JSON.stringify({ version: 2, angleSpace: 'logical', ...previous }));
   for (const t of [0, 250, 900]) {
     const a = sampleOscillators(current, t), b = sampleOscillators(oscillator.getState().parameters, t);

@@ -4,6 +4,23 @@ import { angleSpace, legacyOscillatorsToLogical } from './angleConvention.js';
 import { modelCalibration, previousModelOscillatorsToCurrent } from './modelCalibration.js';
 
 const fields = ['period', 'amplitude', 'offset', 'phase'];
+// 旧文件没有顺序标记，四数组沿用历史的先左后右排列。
+const legacyServoOrder = ['LFU', 'LFD', 'LMU', 'LMD', 'LBU', 'LBD', 'RFU', 'RFD', 'RMU', 'RMD', 'RBU', 'RBD'];
+
+function readOrderedParameters(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return validateOscillatorParameters(data);
+  const order = data.servoOrder === undefined ? legacyServoOrder : data.servoOrder;
+  if (!Array.isArray(order) || order.length !== oscillatorServoOrder.length
+    || new Set(order).size !== oscillatorServoOrder.length
+    || order.some((name) => !oscillatorServoOrder.includes(name))) {
+    throw new Error('servoOrder 必须包含完整且不重复的 12 个舵机名称');
+  }
+  const indices = oscillatorServoOrder.map((name) => order.indexOf(name));
+  return validateOscillatorParameters(Object.fromEntries(fields.map((field) => [field,
+    Array.isArray(data[field]) && data[field].length === oscillatorServoOrder.length
+      ? indices.map((index) => data[field][index]) : data[field],
+  ])));
+}
 
 export function validateOscillatorParameters(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('振荡器参数必须是包含四个数组的对象');
@@ -128,10 +145,10 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ name, description, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ name, description, servoOrder: oscillatorServoOrder, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
-    const validated = validateOscillatorParameters(data);
+    const validated = readOrderedParameters(data);
     const tagged = ['version', 'angleSpace', 'modelCalibration'].some((field) => Object.hasOwn(data, field));
     const currentBare = !tagged && Object.hasOwn(data, 'name');
     if (tagged && (![2, 3].includes(data.version) || data.angleSpace !== angleSpace
