@@ -19,9 +19,9 @@ export const gaitOptions = Object.freeze([
 // 侧行时将摆腿弧线转向左右；中腿受 0～180° 行程限制，保留少量前后分量。
 // direction 表示增大上关节角度时足部在世界 X 轴上的方向。
 export const crabLegs = Object.freeze({
-  LF: { center: 138, direction: 1 }, LM: { center: 16, direction: -1 },
+  LF: { center: 138, direction: 1 }, LM: { center: 54, direction: -1 },
   LB: { center: 49, direction: -1 }, RF: { center: 139, direction: -1 },
-  RM: { center: 16, direction: 1 }, RB: { center: 51, direction: 1 },
+  RM: { center: 54, direction: 1 }, RB: { center: 51, direction: 1 },
 });
 
 // 每周期 1800ms：抬腿 150ms、摆腿 600ms、落腿 150ms，再交换三角组。
