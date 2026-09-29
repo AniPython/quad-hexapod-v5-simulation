@@ -54,7 +54,7 @@ export function createTripodGait(id) {
             * (group === 'A' ? phase.a : phase.b) * 12;
         }
         // 逻辑下关节统一增大角度抬腿，镜像由模型控制配置处理。
-        if (phase.lift === group) servos[`${leg}D`] += 35;
+        if (phase.lift === group) servos[`${leg}D`] += 16;
       }
     }
     return { time: phase.time, servos };
