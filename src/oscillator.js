@@ -145,9 +145,12 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ name, description, servoOrder: oscillatorServoOrder, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, servoOrder: oscillatorServoOrder, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
+    if (data && Object.hasOwn(data, 'type') && data.type !== 'oscillator') {
+      throw new Error('步态文件 type 必须是 "oscillator"');
+    }
     const validated = readOrderedParameters(data);
     const tagged = ['version', 'angleSpace', 'modelCalibration'].some((field) => Object.hasOwn(data, field));
     const currentBare = !tagged && Object.hasOwn(data, 'name');

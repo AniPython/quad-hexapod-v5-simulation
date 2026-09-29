@@ -49,13 +49,45 @@ test('暂停续播、倍速和停止回到相位起点；参数快照和导入�
   engine.setSpeed(2); engine.play(); engine.tick(125); near(current.LFU, 95);
   engine.stop(); assert.equal(engine.getState().time, 0); near(current.LFU, 95);
   const saved = engine.exportJSON();
-  assert.deepEqual(Object.keys(JSON.parse(saved)), ['name', 'description', 'servoOrder', 'period', 'amplitude', 'offset', 'phase']);
+  assert.deepEqual(Object.keys(JSON.parse(saved)), ['type', 'name', 'description', 'servoOrder', 'period', 'amplitude', 'offset', 'phase']);
+  assert.equal(JSON.parse(saved).type, 'oscillator');
   assert.deepEqual(JSON.parse(saved).servoOrder, oscillatorServoOrder);
   engine.getState().parameters.period[0] = 5;
   assert.equal(engine.getState().parameters.period[0], 1000);
   assert.throws(() => engine.importJSON('{"period":[]}'));
   assert.equal(engine.exportJSON(), saved);
   engine.importJSON(saved); assert.equal(engine.exportJSON(), saved);
+});
+
+test('振荡器兼容无 type 文件，错误类型或内容不会改变正在播放的步态', () => {
+  let current;
+  let writes = 0;
+  const engine = createOscillator({ applyPose: pose => { writes++; return (current = pose); } });
+  engine.setParameters(parameters());
+  const saved = engine.exportJSON();
+  const data = JSON.parse(saved);
+  const legacy = { ...data };
+  delete legacy.type;
+  engine.importJSON(JSON.stringify(legacy));
+  assert.equal(engine.exportJSON(), saved);
+
+  engine.play();
+  engine.tick(250);
+  const before = engine.getState();
+  const beforePose = current;
+  const beforeWrites = writes;
+  for (const type of ['keyframes', 'unknown', '', null, 1, [], {}]) {
+    assert.throws(() => engine.importJSON(JSON.stringify({ ...data, type })), /type/);
+    assert.deepEqual(engine.getState(), before);
+    assert.deepEqual(current, beforePose);
+    assert.equal(writes, beforeWrites);
+  }
+  assert.throws(() => engine.importJSON(JSON.stringify({ ...data, phase: [] })), /phase/);
+  assert.deepEqual(engine.getState(), before);
+  assert.equal(writes, beforeWrites);
+  const timeline = createTimeline({ applyPose: pose => pose });
+  assert.throws(() => engine.importJSON(timeline.exportJSON()), /type/);
+  assert.throws(() => timeline.importJSON(saved), /type/);
 });
 
 test('旧文件和临时步态没有顺序标记时，四数组按舵机名称重排', () => {

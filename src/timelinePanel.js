@@ -111,8 +111,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     try {
       editingSourceTime = null;
       timeline.importJSON(temporaryActionJSON);
-      activeTemporaryAction = true;
-      renderTemporaryMotionButton();
+      saveTemporaryAction();
       syncMetadataFromTimeline();
       render();
       return true;

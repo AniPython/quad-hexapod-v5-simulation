@@ -118,6 +118,7 @@ test('空动作和单帧不可播放，首帧前保持姿态，删除所有帧�
 test('JSON 可往返，坏文件和不完整角度不会替换已有动作', () => {
   const { timeline } = setup([frame(0, 15), frame(1000, 135)]);
   const json = timeline.exportJSON();
+  assert.equal(JSON.parse(json).type, 'keyframes');
   const another = setup().timeline;
   another.importJSON(json);
   assert.deepEqual(another.getState().keyframes, timeline.getState().keyframes);
@@ -132,6 +133,31 @@ test('JSON 可往返，坏文件和不完整角度不会替换已有动作', () 
     assert.throws(() => another.importJSON(invalid));
     assert.equal(another.exportJSON(), before);
   }
+});
+
+test('关键帧兼容无 type 文件，错误类型或内容不会改变正在播放的动作', () => {
+  const { timeline, angles, writes } = setup([frame(0, 15), frame(1000, 135)]);
+  const data = JSON.parse(timeline.exportJSON());
+  const legacy = { ...data };
+  delete legacy.type;
+  const another = setup().timeline;
+  another.importJSON(JSON.stringify(legacy));
+  assert.equal(another.exportJSON(), timeline.exportJSON());
+
+  timeline.play();
+  timeline.tick(250);
+  const before = timeline.getState();
+  const beforeAngles = angles();
+  const beforeWrites = writes();
+  for (const type of ['oscillator', 'unknown', '', null, 1, [], {}]) {
+    assert.throws(() => timeline.importJSON(JSON.stringify({ ...data, type })), /type/);
+    assert.deepEqual(timeline.getState(), before);
+    assert.deepEqual(angles(), beforeAngles);
+    assert.equal(writes(), beforeWrites);
+  }
+  assert.throws(() => timeline.importJSON(JSON.stringify({ ...data, keyframes: [{ time: 0, servos: {} }] })), /12 个舵机/);
+  assert.deepEqual(timeline.getState(), before);
+  assert.equal(writes(), beforeWrites);
 });
 
 test('非法时间、角度、速度和时间增量明确报错且不改已保存数据', () => {

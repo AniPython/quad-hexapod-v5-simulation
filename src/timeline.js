@@ -208,12 +208,15 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ name: actionName, description, keyframes: getState().keyframes,
+    return JSON.stringify({ type: 'keyframes', name: actionName, description, keyframes: getState().keyframes,
       ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
     }, null, 2);
   }
   function importJSON(json) {
     const data = JSON.parse(json);
+    if (data && Object.hasOwn(data, 'type') && data.type !== 'keyframes') {
+      throw new Error('动作文件 type 必须是 "keyframes"');
+    }
     if (!data || (data.version !== undefined && ![1, 2, 3].includes(data.version))
       || (data.version === undefined && (data.angleSpace !== undefined || data.modelCalibration !== undefined))
       || (data.version >= 2 && data.angleSpace !== angleSpace)
