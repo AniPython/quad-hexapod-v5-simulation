@@ -141,6 +141,7 @@
             <button type="button" data-gait-select-all disabled>全选</button>
             <button type="button" data-gait-select-none disabled>全不选</button>
             <input id="gait-period-batch" type="number" step="1" inputmode="numeric" aria-label="周期批量设置" disabled />
+            <button type="button" data-gait-array-open aria-label="输入周期数组" aria-controls="gait-array-panel" aria-haspopup="dialog" disabled>输入数组</button>
           </div>
         </fieldset>
         <fieldset class="gait-parameter">
@@ -151,6 +152,7 @@
             <button type="button" data-gait-select-all disabled>全选</button>
             <button type="button" data-gait-select-none disabled>全不选</button>
             <input id="gait-amplitude-batch" type="number" step="1" inputmode="numeric" aria-label="振幅批量设置" disabled />
+            <button type="button" data-gait-array-open aria-label="输入振幅数组" aria-controls="gait-array-panel" aria-haspopup="dialog" disabled>输入数组</button>
           </div>
         </fieldset>
         <fieldset class="gait-parameter">
@@ -161,6 +163,7 @@
             <button type="button" data-gait-select-all disabled>全选</button>
             <button type="button" data-gait-select-none disabled>全不选</button>
             <input id="gait-offset-batch" type="number" step="1" inputmode="numeric" aria-label="偏移批量设置" disabled />
+            <button type="button" data-gait-array-open aria-label="输入偏移数组" aria-controls="gait-array-panel" aria-haspopup="dialog" disabled>输入数组</button>
           </div>
         </fieldset>
         <fieldset class="gait-parameter">
@@ -171,6 +174,7 @@
             <button type="button" data-gait-select-all disabled>全选</button>
             <button type="button" data-gait-select-none disabled>全不选</button>
             <input id="gait-phase-batch" type="number" step="1" inputmode="numeric" aria-label="相位批量设置" disabled />
+            <button type="button" data-gait-array-open aria-label="输入相位数组" aria-controls="gait-array-panel" aria-haspopup="dialog" disabled>输入数组</button>
           </div>
         </fieldset>
       </div>
@@ -192,6 +196,22 @@
         </div>
       </div>
       <p id="gait-timeline-message" class="info" role="status">正在加载机器人…</p>
+    </section>
+    <section id="gait-array-panel" class="motion-sample-panel" role="dialog" aria-labelledby="gait-array-title" aria-describedby="gait-array-hint" aria-modal="false" tabindex="-1" hidden>
+      <header id="gait-array-drag-handle" class="motion-sample-header">
+        <div><h2 id="gait-array-title">输入数组</h2><span>Plain Text · 12 个整数</span></div>
+        <button id="gait-array-close" class="motion-sample-close" type="button" aria-label="关闭数组面板" title="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="motion-sample-content">
+        <p id="gait-array-hint" class="gait-array-hint">只可以编辑临时步态，12 个整数以英文逗号分隔，支持空格和换行。应用后再点击“应用参数”使步态生效。</p>
+        <textarea id="gait-array-input" aria-label="步态参数数组" aria-describedby="gait-array-hint" spellcheck="false" autocapitalize="off"></textarea>
+        <div class="gait-array-actions">
+          <button id="gait-array-apply" class="motion-sample-copy" type="button" disabled>应用</button>
+          <button id="gait-array-cancel" class="motion-sample-copy" type="button">取消</button>
+        </div>
+      </div>
     </section>
     <section id="gait-json-panel" class="motion-sample-panel" role="dialog" aria-labelledby="gait-json-title" aria-modal="false" tabindex="-1" hidden>
       <header id="gait-json-drag-handle" class="motion-sample-header">

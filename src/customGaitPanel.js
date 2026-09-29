@@ -19,6 +19,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   const get = (id) => panel.querySelector(`#${id}`);
   const selections = {};
   const batches = {};
+  const arrayButtons = {};
   const edited = Object.fromEntries(fields.map((field) => [field, new Set()]));
   const inputs = Object.fromEntries(fields.map((field) => {
     const controls = gaitServos.map(([servo, label]) => {
@@ -43,6 +44,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     grid.replaceChildren(...controls.map(({ cell }) => cell));
     selections[field] = controls.map(({ checkbox }) => checkbox);
     const toolbar = grid.parentElement.querySelector('.gait-batch-controls');
+    arrayButtons[field] = toolbar.querySelector('[data-gait-array-open]');
     batches[field] = {
       input: toolbar.querySelector(`#gait-${field}-batch`),
       all: toolbar.querySelector('[data-gait-select-all]'),
@@ -67,6 +69,13 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   const sample = get('gait-motion-sample-open');
   const file = get('gait-motion-file');
   const message = get('gait-timeline-message');
+  const arrayPanel = document.querySelector('#gait-array-panel');
+  const arrayTitle = document.querySelector('#gait-array-title');
+  const arrayInput = document.querySelector('#gait-array-input');
+  const arrayApply = document.querySelector('#gait-array-apply');
+  const arrayCancel = document.querySelector('#gait-array-cancel');
+  const arrayClose = document.querySelector('#gait-array-close');
+  const arrayHandle = document.querySelector('#gait-array-drag-handle');
   const samplePanel = document.querySelector('#gait-json-panel');
   const sampleCode = document.querySelector('#gait-json-code');
   const sampleStatus = document.querySelector('#gait-json-status');
@@ -84,6 +93,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   let dirty = false;
   let disposed = false;
   let sampleJSON = '';
+  let arrayField = null;
   let temporaryGaitJSON = readTemporaryGait();
   let activeTemporaryGait = false;
 
@@ -160,6 +170,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     }
     if (!value && editable && activeTemporaryGait && !dirty) saveTemporaryGait();
     editable = Boolean(value);
+    closeArrayPanel();
     radios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
     name.disabled = !editable;
     description.disabled = !editable;
@@ -237,7 +248,60 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     });
     markParameterChanged(`已批量设置 ${selected.length} 个${fieldLabels[field]}，点击“应用参数”生效。`);
   }
+  function closeArrayPanel() {
+    const opener = arrayButtons[arrayField];
+    const restoreFocus = arrayPanel.contains(document.activeElement);
+    arrayPanel.hidden = true;
+    arrayField = null;
+    if (restoreFocus) opener?.focus({ preventScroll: true });
+  }
+  function openArrayPanel(field) {
+    arrayField = field;
+    arrayTitle.textContent = `${fieldLabels[field]}数组(${editable ? '可编辑' : '只读'})`;
+    arrayInput.value = `[${inputs[field].map((input) => input.value).join(', ')}]`;
+    arrayInput.setAttribute('aria-label', `${fieldLabels[field]}数组`);
+    arrayInput.removeAttribute('aria-invalid');
+    arrayInput.readOnly = !editable;
+    arrayApply.disabled = !editable;
+    arrayPanel.hidden = false;
+    arrayInput.focus({ preventScroll: true });
+  }
+  listen(arrayApply, 'click', () => action(() => {
+    if (!editable || !arrayField) return;
+    const field = arrayField;
+    const match = /^\[([\s\S]*)\]$/.exec(arrayInput.value.trim());
+    if (!match) {
+      arrayInput.setAttribute('aria-invalid', 'true');
+      showMessage(`${fieldLabels[field]}数组格式不正确：请使用方括号包裹，以英文逗号分隔 12 个整数。`, true);
+      return;
+    }
+    const entries = match[1].trim() ? match[1].split(',').map((entry) => entry.trim()) : [];
+    if (entries.length !== inputs[field].length) {
+      arrayInput.setAttribute('aria-invalid', 'true');
+      showMessage(`${fieldLabels[field]}数组必须包含 12 个整数，当前有 ${entries.length} 个元素。`, true);
+      return;
+    }
+    const values = entries.map(Number);
+    if (entries.some((entry, index) => !/^-?\d+$/.test(entry) || !Number.isSafeInteger(values[index]))) {
+      arrayInput.setAttribute('aria-invalid', 'true');
+      showMessage(`${fieldLabels[field]}数组的 12 个元素必须全部为整数，且不能超出安全整数范围。`, true);
+      return;
+    }
+    values.forEach((value, index) => {
+      inputs[field][index].value = String(value);
+      edited[field].add(index);
+    });
+    closeArrayPanel();
+    markParameterChanged(`已填入 12 个${fieldLabels[field]}，点击“应用参数”生效。`);
+  }));
+  listen(arrayCancel, 'click', closeArrayPanel);
+  listen(arrayClose, 'click', closeArrayPanel);
+  listen(arrayPanel, 'keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); closeArrayPanel(); }
+  });
+  listen(arrayInput, 'input', () => arrayInput.removeAttribute('aria-invalid'));
   fields.forEach((field) => {
+    listen(arrayButtons[field], 'click', () => action(() => openArrayPanel(field)));
     inputs[field].forEach((input, index) => listen(input, 'input', () => {
       edited[field].add(index);
       markParameterChanged();
@@ -338,27 +402,31 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
       sampleStatus.textContent = copied ? '已复制JSON内容' : '复制失败，请选择代码后手动复制。';
     }
   });
-  listen(sampleHandle, 'pointerdown', (event) => {
-    if (event.target.closest('button') || event.button !== 0) return;
-    const rect = samplePanel.getBoundingClientRect();
-    const offsetX = event.clientX - rect.left;
-    const offsetY = event.clientY - rect.top;
-    sampleHandle.setPointerCapture(event.pointerId);
-    const move = (moveEvent) => {
-      samplePanel.style.left = `${Math.max(0, Math.min(window.innerWidth - samplePanel.offsetWidth, moveEvent.clientX - offsetX))}px`;
-      samplePanel.style.top = `${Math.max(0, Math.min(window.innerHeight - samplePanel.offsetHeight, moveEvent.clientY - offsetY))}px`;
-      samplePanel.style.right = 'auto';
-      samplePanel.style.bottom = 'auto';
-    };
-    const end = () => {
-      sampleHandle.removeEventListener('pointermove', move);
-      sampleHandle.removeEventListener('pointerup', end);
-      sampleHandle.removeEventListener('pointercancel', end);
-    };
-    sampleHandle.addEventListener('pointermove', move);
-    sampleHandle.addEventListener('pointerup', end, { once: true });
-    sampleHandle.addEventListener('pointercancel', end, { once: true });
-  });
+  function makeDraggable(floatingPanel, handle) {
+    listen(handle, 'pointerdown', (event) => {
+      if (event.target.closest('button') || event.button !== 0) return;
+      const rect = floatingPanel.getBoundingClientRect();
+      const offsetX = event.clientX - rect.left;
+      const offsetY = event.clientY - rect.top;
+      handle.setPointerCapture(event.pointerId);
+      const move = (moveEvent) => {
+        floatingPanel.style.left = `${Math.max(0, Math.min(window.innerWidth - floatingPanel.offsetWidth, moveEvent.clientX - offsetX))}px`;
+        floatingPanel.style.top = `${Math.max(0, Math.min(window.innerHeight - floatingPanel.offsetHeight, moveEvent.clientY - offsetY))}px`;
+        floatingPanel.style.right = 'auto';
+        floatingPanel.style.bottom = 'auto';
+      };
+      const end = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', end);
+        handle.removeEventListener('pointercancel', end);
+      };
+      handle.addEventListener('pointermove', move, { signal: listeners.signal });
+      handle.addEventListener('pointerup', end, { once: true, signal: listeners.signal });
+      handle.addEventListener('pointercancel', end, { once: true, signal: listeners.signal });
+    });
+  }
+  makeDraggable(samplePanel, sampleHandle);
+  makeDraggable(arrayPanel, arrayHandle);
   listen(temporaryGaitButton, 'click', () => action(() => {
     if (!temporaryGaitJSON) {
       createTemporaryGait();
@@ -388,6 +456,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
       [scrub, play, pause, stop, loop, speed, load, save, sample].forEach((control) => { control.disabled = false; });
       temporaryGaitButton.disabled = false;
       copyToTemporaryGait.disabled = false;
+      Object.values(arrayButtons).forEach((button) => { button.disabled = false; });
       setEditable(false);
       render(oscillator.getState(), 'connect');
       showMessage('当前为只读状态，可预览和播放；切换到“编辑”后可设置参数。');
@@ -407,11 +476,12 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     },
     render,
     fail(text = '机器人加载后可使用步态。') {
+      closeArrayPanel();
       panel.querySelectorAll('button, input, select, textarea').forEach((control) => { control.disabled = true; });
       temporaryGaitButton.disabled = true;
       copyToTemporaryGait.disabled = true;
       showMessage(text, true);
     },
-    dispose() { disposed = true; listeners.abort(); oscillator = null; samplePanel.hidden = true; copyConfirm.close(); },
+    dispose() { disposed = true; listeners.abort(); oscillator = null; samplePanel.hidden = true; closeArrayPanel(); copyConfirm.close(); },
   };
 }

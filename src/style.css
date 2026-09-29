@@ -266,7 +266,7 @@ canvas {
 .gait-input-cell input[type="number"]:disabled { opacity: .7; }
 .gait-input-cell input[type="checkbox"] { position: absolute; top: 50%; right: 4px; width: 14px; height: 14px; margin: 0; transform: translateY(-50%); accent-color: #2563eb; }
 .gait-input-cell input[type="checkbox"]:disabled { opacity: .5; }
-.gait-batch-controls { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); align-items: center; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #e7ebf0; }
+.gait-batch-controls { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #e7ebf0; }
 .gait-batch-controls label { color: #64748b; white-space: nowrap; }
 #custom-gait-panel .gait-batch-controls button { min-width: 0; padding: 4px 5px; font-size: 10px; white-space: nowrap; }
 .gait-batch-controls input { box-sizing: border-box; width: 100%; min-width: 0; height: 25px; padding: 2px 4px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #334155; font: 11px Consolas, monospace; }
@@ -276,4 +276,11 @@ canvas {
 #custom-gait-panel #gait-apply { margin-right: auto; font-weight: 650; }
 #gait-timeline-message { margin: 9px 0 0; }
 #gait-timeline-message.warning { color: #dc2626; font-weight: 600; }
+#gait-array-panel { height: min(300px, 75vh); }
+.gait-array-hint { flex: none; margin: 0 0 10px; color: #9eacc0; font-size: 12px; line-height: 1.6; }
+#gait-array-input { box-sizing: border-box; flex: 1; width: 100%; min-height: 0; padding: 10px; resize: none; border: 1px solid #36445a; border-radius: 7px; background: #101827; color: #dbe6f4; font: 13px/1.65 Consolas, "Cascadia Code", monospace; tab-size: 2; }
+#gait-array-input[aria-invalid="true"] { border-color: #f87171; }
+.gait-array-actions { display: flex; flex: none; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.gait-array-actions button:disabled { opacity: .45; cursor: default; }
+#gait-array-panel :focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
 @media (max-width: 760px) { #timeline-panel, #custom-gait-panel { padding: 12px; } }
