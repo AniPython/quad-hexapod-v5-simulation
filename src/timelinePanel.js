@@ -1,5 +1,6 @@
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
 import { highlightJSON } from './jsonHighlight.js';
+import { robotConfig } from './robotConfig.js';
 
 export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryActionActivate = () => {} } = {}) {
   const temporaryActionStorageKey = 'ani-robot-simulation.temporary-action.v1';
@@ -22,6 +23,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const ticks = panel.querySelector('#timeline-ticks');
   const message = panel.querySelector('#timeline-message');
   const save = document.querySelector('#save-motion');
+  const newMotion = document.querySelector('#new-motion');
   const load = document.querySelector('#load-motion');
   const loadConfirm = document.querySelector('#load-motion-confirm');
   const loadConfirmTitle = document.querySelector('#load-motion-confirm-title');
@@ -327,30 +329,50 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   }));
   function showOverwriteConfirm(action) {
     confirmAction = action;
-    loadConfirmTitle.textContent = action === 'load' ? '确认载入动作' : '确认复制动作';
-    loadConfirmDescription.textContent = action === 'load'
-      ? '载入动作会覆盖到临时动作, 是否继续'
-      : '当前动作会覆盖到临时动作, 是否继续';
+    const label = { new: '新建', load: '载入', copy: '复制' }[action];
+    loadConfirmTitle.textContent = `确认${label}动作`;
+    loadConfirmDescription.firstElementChild.textContent = `${label}动作会覆盖临时动作，原有内容将被替换。`;
+    loadContinue.textContent = `继续${label}`;
     loadConfirm.showModal();
   }
+  listen(newMotion, 'click', () => { if (timeline) showOverwriteConfirm('new'); });
   listen(load, 'click', () => { if (timeline) showOverwriteConfirm('load'); });
   listen(copyToTemporary, 'click', () => { if (timeline) showOverwriteConfirm('copy'); });
   listen(loadCancel, 'click', () => loadConfirm.close());
   listen(loadConfirm, 'close', () => { confirmAction = null; });
-  listen(loadContinue, 'click', () => {
-    const action = confirmAction;
+  listen(loadContinue, 'click', () => action(() => {
+    const confirmedAction = confirmAction;
     confirmAction = null;
     loadConfirm.close();
-    if (!timeline) return;
-    if (action === 'load') file.click();
-    if (action === 'copy') {
+    if (confirmedAction === 'load') file.click();
+    if (confirmedAction === 'new') {
+      setEditMode(false);
+      activeTemporaryAction = false;
+      editingSourceTime = 0;
+      draftTime.value = '0';
+      draftName.value = '';
+      timeline.replaceAction({
+        name: '未命名动作',
+        description: '',
+        keyframes: [{
+          time: 0,
+          servos: Object.fromEntries(Object.keys(robotConfig).map((name) => [name, 90])),
+        }],
+      });
+      saveTemporaryAction();
+      syncMetadataFromTimeline();
+      setEditMode(true);
+      onTemporaryActionActivate();
+      showMessage('已新建动作：仅含一帧，全部舵机为 90°；已覆盖临时动作并进入编辑状态。');
+    }
+    if (confirmedAction === 'copy') {
       timeline.pause();
       saveTemporaryAction();
       setEditMode(true);
       onTemporaryActionActivate();
       showMessage('已将当前动作复制到临时动作，并保存到浏览器本地。');
     }
-  });
+  }));
   listen(temporaryMotionButton, 'click', () => action(() => {
     if (!temporaryActionJSON) {
       saveTemporaryAction();
@@ -448,7 +470,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
 
   function fail(text) {
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
-    [save, load, sampleOpen, copyToTemporary].forEach((control) => { control.disabled = true; });
+    [save, newMotion, load, sampleOpen, copyToTemporary].forEach((control) => { control.disabled = true; });
     temporaryMotionButton.disabled = true;
     showMessage(text, text.startsWith('正在加载') ? 'info' : 'warning');
   }

@@ -69,6 +69,7 @@
           <label><input type="radio" name="motion-edit-mode" value="editable" disabled />编辑</label>
         </fieldset>
         <div class="motion-files" aria-label="动作文件">
+          <button id="new-motion" type="button" disabled>新建动作</button>
           <button id="load-motion" type="button" disabled>载入动作</button>
           <button id="save-motion" type="button" disabled>保存动作</button>
           <button id="motion-sample-open" type="button" disabled>查看JSON</button>
@@ -125,6 +126,7 @@
           <label><input type="radio" name="gait-edit-mode" value="editable" disabled />编辑</label>
         </fieldset>
         <div class="motion-files" aria-label="动作文件">
+          <button id="gait-new-motion" type="button" disabled>新建动作</button>
           <button id="gait-load-motion" type="button" disabled>载入动作</button>
           <button id="gait-save-motion" type="button" disabled>保存动作</button>
           <button id="gait-motion-sample-open" type="button" disabled>查看JSON</button>
@@ -228,7 +230,7 @@
     </section>
     <dialog id="copy-gait-confirm" class="load-motion-confirm" aria-labelledby="copy-gait-confirm-title" aria-describedby="copy-gait-confirm-description">
       <h2 id="copy-gait-confirm-title">确认复制步态</h2>
-      <p id="copy-gait-confirm-description">当前步态会覆盖临时步态，是否继续？</p>
+      <p id="copy-gait-confirm-description"><span>当前步态会覆盖临时步态。</span><span class="overwrite-confirm-question">是否继续？</span></p>
       <div class="load-motion-confirm-actions">
         <button id="copy-gait-cancel" type="button">取消</button>
         <button id="copy-gait-continue" type="button">继续复制</button>
@@ -236,7 +238,7 @@
     </dialog>
     <dialog id="load-motion-confirm" class="load-motion-confirm" aria-labelledby="load-motion-confirm-title" aria-describedby="load-motion-confirm-description">
       <h2 id="load-motion-confirm-title">确认载入动作</h2>
-      <p id="load-motion-confirm-description">载入动作会覆盖到临时动作, 是否继续</p>
+      <p id="load-motion-confirm-description"><span>载入动作会覆盖临时动作。</span><span class="overwrite-confirm-question">是否继续？</span></p>
       <div class="load-motion-confirm-actions">
         <button id="load-motion-cancel" type="button">取消</button>
         <button id="load-motion-continue" type="button">继续载入</button>

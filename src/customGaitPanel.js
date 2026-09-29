@@ -64,6 +64,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   const stop = get('gait-timeline-stop');
   const loop = get('gait-timeline-loop');
   const speed = get('gait-timeline-speed');
+  const newMotion = get('gait-new-motion');
   const load = get('gait-load-motion');
   const save = get('gait-save-motion');
   const sample = get('gait-motion-sample-open');
@@ -85,6 +86,8 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   const temporaryGaitButton = document.querySelector('#temporary-gait');
   const copyToTemporaryGait = document.querySelector('#copy-to-temporary-gait');
   const copyConfirm = document.querySelector('#copy-gait-confirm');
+  const copyConfirmTitle = document.querySelector('#copy-gait-confirm-title');
+  const copyConfirmDescription = document.querySelector('#copy-gait-confirm-description');
   const copyCancel = document.querySelector('#copy-gait-cancel');
   const copyContinue = document.querySelector('#copy-gait-continue');
   const listeners = new AbortController();
@@ -96,6 +99,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   let arrayField = null;
   let temporaryGaitJSON = readTemporaryGait();
   let activeTemporaryGait = false;
+  let confirmAction = null;
 
   function showMessage(value, warning = false) {
     message.textContent = value;
@@ -360,7 +364,16 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showMessage('已保存步态动作 JSON。');
   }));
-  listen(load, 'click', () => { if (oscillator) file.click(); });
+  function showOverwriteConfirm(action) {
+    confirmAction = action;
+    const label = { new: '新建', load: '载入', copy: '复制' }[action];
+    copyConfirmTitle.textContent = `确认${label}步态`;
+    copyConfirmDescription.firstElementChild.textContent = `${label}动作会覆盖临时步态，原有内容将被替换。`;
+    copyContinue.textContent = `继续${label}`;
+    copyConfirm.showModal();
+  }
+  listen(newMotion, 'click', () => { if (oscillator) showOverwriteConfirm('new'); });
+  listen(load, 'click', () => { if (oscillator) showOverwriteConfirm('load'); });
   listen(file, 'change', async () => {
     const selected = file.files[0];
     if (!selected || !oscillator) return;
@@ -439,21 +452,43 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     onTemporaryGaitActivate();
     showMessage('已载入临时步态，当前为编辑状态。');
   }));
-  listen(copyToTemporaryGait, 'click', () => { if (oscillator && !dirty) copyConfirm.showModal(); });
+  listen(copyToTemporaryGait, 'click', () => { if (oscillator && !dirty) showOverwriteConfirm('copy'); });
   listen(copyCancel, 'click', () => copyConfirm.close());
+  listen(copyConfirm, 'close', () => { confirmAction = null; });
   listen(copyContinue, 'click', () => action(() => {
+    const confirmedAction = confirmAction;
+    confirmAction = null;
     copyConfirm.close();
-    oscillator.pause();
-    createTemporaryGait();
-    setEditable(true);
-    showMessage('已将当前步态复制到临时步态，并保存到浏览器本地。');
+    if (confirmedAction === 'load') file.click();
+    if (confirmedAction === 'new') {
+      setEditable(false);
+      activeTemporaryGait = false;
+      oscillator.importJSON(JSON.stringify({
+        type: 'oscillator',
+        name: '未命名步态',
+        description: '',
+        servoOrder: oscillatorServoOrder,
+        ...Object.fromEntries(Object.entries({ period: 2000, amplitude: 10, offset: 0, phase: 0 })
+          .map(([field, value]) => [field, oscillatorServoOrder.map(() => value)])),
+      }));
+      saveTemporaryGait();
+      setEditable(true);
+      onTemporaryGaitActivate();
+      showMessage('已新建步态动作：周期 2000ms、振幅 10°、偏移 0°、相位 0°；已覆盖临时步态并进入编辑状态。');
+    }
+    if (confirmedAction === 'copy') {
+      oscillator.pause();
+      createTemporaryGait();
+      setEditable(true);
+      showMessage('已将当前步态复制到临时步态，并保存到浏览器本地。');
+    }
   }));
   listen(document, 'visibilitychange', () => { if (document.hidden) oscillator?.pause(); });
   renderTemporaryGaitButton();
   return {
     connect(nextOscillator) {
       oscillator = nextOscillator;
-      [scrub, play, pause, stop, loop, speed, load, save, sample].forEach((control) => { control.disabled = false; });
+      [scrub, play, pause, stop, loop, speed, newMotion, load, save, sample].forEach((control) => { control.disabled = false; });
       temporaryGaitButton.disabled = false;
       copyToTemporaryGait.disabled = false;
       Object.values(arrayButtons).forEach((button) => { button.disabled = false; });

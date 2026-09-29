@@ -167,6 +167,7 @@ canvas {
 .load-motion-confirm::backdrop { background: rgb(15 23 42 / 50%); backdrop-filter: blur(3px); }
 .load-motion-confirm h2 { margin: 0; color: #172033; font-size: 19px; }
 .load-motion-confirm p { margin: 12px 0 26px; font-size: 14px; line-height: 1.6; }
+.overwrite-confirm-question { display: block; white-space: nowrap; }
 .load-motion-confirm-actions { display: flex; justify-content: center; gap: 10px; }
 .load-motion-confirm-actions button { min-width: 104px; min-height: 40px; padding: 8px 15px; border: 1px solid #dbe3ee; border-radius: 9px; background: #fff; color: #475569; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .load-motion-confirm-actions button:hover { background: #f1f5f9; }
