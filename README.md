@@ -198,7 +198,7 @@ LMD, LMU, RMU, RMD
 LBD, LBU, RBU, RBD
 ```
 
-参数定义在 `src/oscillatorGaits.js`，计算和播放器位于 `src/oscillator.js`，编辑界面位于 `src/customGaitPanel.js`。源码和保存的 JSON 四数组统一使用界面顺序：`LFD, LFU, RFU, RFD, LMD, LMU, RMU, RMD, LBD, LBU, RBU, RBD`。导出的 JSON 带有 `servoOrder` 数组标注顺序；没有此字段的旧文件和浏览器临时步态，载入时按历史顺序自动重排。
+参数定义在 `src/oscillatorGaits.js`，计算和播放器位于 `src/oscillator.js`，编辑界面位于 `src/customGaitPanel.js`。源码和保存的 JSON 四数组统一使用界面顺序：`LFD, LFU, RFU, RFD, LMD, LMU, RMU, RMD, LBD, LBU, RBU, RBD`。舵机顺序固定在代码中，导出的 JSON 和复制的 py 字典不包含 `servoOrder`。当前文件和浏览器临时步态按固定顺序载入；带有 `servoOrder` 的旧文件仍按标记兼容重排，没有名称的旧四数组文件保留历史顺序转换。
 
 | 参数 | 单位 | 含义 |
 | --- | --- | --- |
@@ -215,7 +215,7 @@ angle = 90 + offset[i]
 
 这里的 offset 是波形中心偏移，与 `robotConfig.offset` 的模型校准偏移不同。输出为统一的逻辑关节角度，通过原有舵机控制层映射到 Three.js。整条波形的 `90 + offset ± |amplitude|` 必须在对应舵机允许范围内；错误参数会整组拒绝，保留原参数。
 
-12 个振荡器共享连续播放时间，但各自使用自己的周期，因此支持不同周期。支持暂停续播、0.25～4 倍速；停止回到时间 0 对应的相位姿态。编辑参数会暂停，点击“应用参数”后从时间 0 开始。“保存动作 / 载入动作”的步态 JSON 包含 `"type": "oscillator"`、`name`、`description`、`servoOrder` 和四个参数数组，不包含 `version`、`angleSpace`、`modelCalibration`。没有 `type` 的旧文件继续兼容；带有 `type` 时必须为 `"oscillator"`，其他值会被拒绝。
+12 个振荡器共享连续播放时间，但各自使用自己的周期，因此支持不同周期。支持暂停续播、0.25～4 倍速；停止回到时间 0 对应的相位姿态。编辑参数会暂停，点击“应用参数”后从时间 0 开始。“保存动作 / 载入动作”的步态 JSON 包含 `"type": "oscillator"`、`name`、`description` 和四个参数数组，不包含 `servoOrder`、`version`、`angleSpace`、`modelCalibration`。没有 `type` 的旧文件继续兼容；带有 `type` 时必须为 `"oscillator"`，其他值会被拒绝。
 
 振荡器直接实时计算角度，不生成或覆盖关键帧。两种播放器互斥，手动调整舵机或选择姿态也会暂停播放。下方时间轴仍用于关键帧，操作时间轴会切回关键帧模式。振荡器模式持续运行各条波形，当前仅原地预览关节运动，没有加入身体位移或动力学驱动。六个内置动作是可调整的初始参数，实机效果仍取决于装配和校准。
 

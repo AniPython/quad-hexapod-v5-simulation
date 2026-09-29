@@ -49,9 +49,9 @@ test('暂停续播、倍速和停止回到相位起点；参数快照和导入�
   engine.setSpeed(2); engine.play(); engine.tick(125); near(current.LFU, 95);
   engine.stop(); assert.equal(engine.getState().time, 0); near(current.LFU, 95);
   const saved = engine.exportJSON();
-  assert.deepEqual(Object.keys(JSON.parse(saved)), ['type', 'name', 'description', 'servoOrder', 'period', 'amplitude', 'offset', 'phase']);
+  assert.deepEqual(Object.keys(JSON.parse(saved)), ['type', 'name', 'description', 'period', 'amplitude', 'offset', 'phase']);
   assert.equal(JSON.parse(saved).type, 'oscillator');
-  assert.deepEqual(JSON.parse(saved).servoOrder, oscillatorServoOrder);
+  assert.equal(Object.hasOwn(JSON.parse(saved), 'servoOrder'), false);
   engine.getState().parameters.period[0] = 5;
   assert.equal(engine.getState().parameters.period[0], 1000);
   assert.throws(() => engine.importJSON('{"period":[]}'));
@@ -90,25 +90,28 @@ test('振荡器兼容无 type 文件，错误类型或内容不会改变正在�
   assert.throws(() => timeline.importJSON(saved), /type/);
 });
 
-test('旧文件和临时步态没有顺序标记时，四数组按舵机名称重排', () => {
-  const oldOrder = ['LFU', 'LFD', 'LMU', 'LMD', 'LBU', 'LBD', 'RFU', 'RFD', 'RMU', 'RMD', 'RBU', 'RBD'];
-  const old = {
-    name: '旧临时步态', description: '先左后右的数组',
-    period: oldOrder.map((_, i) => 1000 + i * 100),
-    amplitude: oldOrder.map((_, i) => i + 1),
-    offset: oldOrder.map((_, i) => i - 6),
-    phase: oldOrder.map((_, i) => i * 30),
+test('当前文件和临时步态不需要顺序标记，载入和重载保持四数组的固定顺序', () => {
+  const data = {
+    type: 'oscillator', name: '固定顺序步态', description: '按界面顺序排列的数组',
+    period: oscillatorServoOrder.map((_, i) => 1000 + i * 100),
+    amplitude: oscillatorServoOrder.map((_, i) => i + 1),
+    offset: oscillatorServoOrder.map((_, i) => i - 6),
+    phase: oscillatorServoOrder.map((_, i) => i * 30),
   };
   const engine = createOscillator({ applyPose: pose => pose });
-  engine.importJSON(JSON.stringify(old));
+  engine.importJSON(JSON.stringify(data));
   for (const time of [0, 250, 1250]) {
     const actual = sampleOscillators(engine.getState().parameters, time);
-    oldOrder.forEach((name, i) => near(actual[name], 90 + old.offset[i]
-      + old.amplitude[i] * Math.sin(2 * Math.PI * (time % old.period[i]) / old.period[i] + old.phase[i] * Math.PI / 180)));
+    oscillatorServoOrder.forEach((name, i) => near(actual[name], 90 + data.offset[i]
+      + data.amplitude[i] * Math.sin(2 * Math.PI * (time % data.period[i]) / data.period[i] + data.phase[i] * Math.PI / 180)));
   }
   const saved = engine.exportJSON();
-  assert.deepEqual(JSON.parse(saved).servoOrder, oscillatorServoOrder);
+  assert.deepEqual(JSON.parse(saved), data);
   engine.importJSON(saved);
+  assert.equal(engine.exportJSON(), saved);
+  const untyped = { ...data };
+  delete untyped.type;
+  engine.importJSON(JSON.stringify(untyped));
   assert.equal(engine.exportJSON(), saved);
 });
 

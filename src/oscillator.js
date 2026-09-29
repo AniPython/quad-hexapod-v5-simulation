@@ -4,12 +4,12 @@ import { angleSpace, legacyOscillatorsToLogical } from './angleConvention.js';
 import { modelCalibration, previousModelOscillatorsToCurrent } from './modelCalibration.js';
 
 const fields = ['period', 'amplitude', 'offset', 'phase'];
-// 旧文件没有顺序标记，四数组沿用历史的先左后右排列。
+// 没有名称的旧四数组文件沿用历史的先左后右排列；当前格式使用固定界面顺序。
 const legacyServoOrder = ['LFU', 'LFD', 'LMU', 'LMD', 'LBU', 'LBD', 'RFU', 'RFD', 'RMU', 'RMD', 'RBU', 'RBD'];
 
-function readOrderedParameters(data) {
+function readOrderedParameters(data, defaultOrder) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return validateOscillatorParameters(data);
-  const order = data.servoOrder === undefined ? legacyServoOrder : data.servoOrder;
+  const order = data.servoOrder === undefined ? defaultOrder : data.servoOrder;
   if (!Array.isArray(order) || order.length !== oscillatorServoOrder.length
     || new Set(order).size !== oscillatorServoOrder.length
     || order.some((name) => !oscillatorServoOrder.includes(name))) {
@@ -145,15 +145,15 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, servoOrder: oscillatorServoOrder, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
     if (data && Object.hasOwn(data, 'type') && data.type !== 'oscillator') {
       throw new Error('步态文件 type 必须是 "oscillator"');
     }
-    const validated = readOrderedParameters(data);
     const tagged = ['version', 'angleSpace', 'modelCalibration'].some((field) => Object.hasOwn(data, field));
     const currentBare = !tagged && Object.hasOwn(data, 'name');
+    const validated = readOrderedParameters(data, currentBare ? oscillatorServoOrder : legacyServoOrder);
     if (tagged && (![2, 3].includes(data.version) || data.angleSpace !== angleSpace
       || (data.version === 3 && data.modelCalibration !== modelCalibration))) {
       throw new Error('振荡器文件版本或角度约定无效');

@@ -81,6 +81,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   const sampleCode = document.querySelector('#gait-json-code');
   const sampleStatus = document.querySelector('#gait-json-status');
   const sampleCopy = document.querySelector('#gait-json-copy');
+  const sampleCopyPython = document.querySelector('#gait-json-copy-python');
   const sampleClose = document.querySelector('#gait-json-close');
   const sampleHandle = document.querySelector('#gait-json-drag-handle');
   const temporaryGaitButton = document.querySelector('#temporary-gait');
@@ -398,23 +399,27 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     samplePanel.focus({ preventScroll: true });
   }));
   listen(sampleClose, 'click', () => { samplePanel.hidden = true; });
-  listen(sampleCopy, 'click', async () => {
+  async function copySample(asPython = false) {
     const json = sampleCode.textContent;
+    const text = asPython ? `data = ${json}` : json;
+    const successMessage = asPython ? '已复制 py 字典' : '已复制JSON内容';
     try {
-      await navigator.clipboard.writeText(json);
-      sampleStatus.textContent = '已复制JSON内容';
+      await navigator.clipboard.writeText(text);
+      sampleStatus.textContent = successMessage;
     } catch {
       const temporary = document.createElement('textarea');
-      temporary.value = json;
+      temporary.value = text;
       temporary.style.position = 'fixed';
       temporary.style.opacity = '0';
       document.body.append(temporary);
       temporary.select();
       const copied = document.execCommand('copy');
       temporary.remove();
-      sampleStatus.textContent = copied ? '已复制JSON内容' : '复制失败，请选择代码后手动复制。';
+      sampleStatus.textContent = copied ? successMessage : '复制失败，请选择代码后手动复制。';
     }
-  });
+  }
+  listen(sampleCopy, 'click', () => copySample());
+  listen(sampleCopyPython, 'click', () => copySample(true));
   function makeDraggable(floatingPanel, handle) {
     listen(handle, 'pointerdown', (event) => {
       if (event.target.closest('button') || event.button !== 0) return;
@@ -467,7 +472,6 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
         type: 'oscillator',
         name: '未命名步态',
         description: '',
-        servoOrder: oscillatorServoOrder,
         ...Object.fromEntries(Object.entries({ period: 2000, amplitude: 10, offset: 0, phase: 0 })
           .map(([field, value]) => [field, oscillatorServoOrder.map(() => value)])),
       }));
