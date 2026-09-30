@@ -49,8 +49,9 @@ test('暂停续播、倍速和停止回到相位起点；参数快照和导入�
   engine.setSpeed(2); engine.play(); engine.tick(125); near(current.LFU, 95);
   engine.stop(); assert.equal(engine.getState().time, 0); near(current.LFU, 95);
   const saved = engine.exportJSON();
-  assert.deepEqual(Object.keys(JSON.parse(saved)), ['type', 'name', 'description', 'period', 'amplitude', 'offset', 'phase']);
+  assert.deepEqual(Object.keys(JSON.parse(saved)), ['type', 'name', 'description', 'steps', 'period', 'amplitude', 'offset', 'phase']);
   assert.equal(JSON.parse(saved).type, 'oscillator');
+  assert.equal(JSON.parse(saved).steps, 3);
   assert.equal(Object.hasOwn(JSON.parse(saved), 'servoOrder'), false);
   engine.getState().parameters.period[0] = 5;
   assert.equal(engine.getState().parameters.period[0], 1000);
@@ -106,7 +107,7 @@ test('当前文件和临时步态不需要顺序标记，载入和重载保持�
       + data.amplitude[i] * Math.sin(2 * Math.PI * (time % data.period[i]) / data.period[i] + data.phase[i] * Math.PI / 180)));
   }
   const saved = engine.exportJSON();
-  assert.deepEqual(JSON.parse(saved), data);
+  assert.deepEqual(JSON.parse(saved), { ...data, steps: 3 });
   engine.importJSON(saved);
   assert.equal(engine.exportJSON(), saved);
   const untyped = { ...data };

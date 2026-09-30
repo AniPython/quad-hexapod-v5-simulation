@@ -145,7 +145,7 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, steps: 3, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
     if (data && Object.hasOwn(data, 'type') && data.type !== 'oscillator') {
