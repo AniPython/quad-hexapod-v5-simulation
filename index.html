@@ -30,7 +30,7 @@
       </section>
       <div class="action-mode-switch" role="group" aria-label="动作类型">
         <button type="button" data-action-mode="keyframes" aria-pressed="true">关键帧</button>
-        <button type="button" data-action-mode="gait" aria-pressed="false">步态</button>
+        <button type="button" data-action-mode="gait" aria-pressed="false">振荡器</button>
       </div>
       <section class="panel-section pose-section" aria-labelledby="pose-title">
         <div class="section-heading"><h2 id="pose-title">关键帧动作</h2><div class="keyframe-transport">
@@ -46,12 +46,12 @@
       </section>
       <p id="servo-status" class="panel-status" role="status">正在加载模型…</p>
       <section class="gait-section panel-section" aria-labelledby="gait-title">
-        <div class="section-heading"><h2 id="gait-title">步态动作(振荡器)</h2><div class="keyframe-transport">
-          <button id="copy-to-temporary-gait" type="button" disabled>复制到临时步态</button>
+        <div class="section-heading"><h2 id="gait-title">振荡器动作</h2><div class="keyframe-transport">
+          <button id="copy-to-temporary-gait" type="button" disabled>复制到临时动作</button>
         </div></div>
-        <h3 class="action-subheading">内置步态</h3>
+        <h3 class="action-subheading">内置动作</h3>
         <div id="oscillator-gait-buttons" class="pose-buttons"></div>
-        <h3 class="action-subheading">临时步态</h3>
+        <h3 class="action-subheading">临时动作</h3>
         <button id="temporary-gait" class="temporary-motion-button" type="button" disabled>未载入</button>
       </section>
     </aside>
@@ -121,6 +121,7 @@
           <label for="gait-motion-description">动作说明</label>
           <input id="gait-motion-description" type="text" maxlength="500" placeholder="可选" disabled />
         </div>
+        <label class="gait-steps" for="gait-motion-steps">步数 <input id="gait-motion-steps" type="number" min="1" step="1" inputmode="numeric" value="3" disabled /></label>
         <fieldset class="edit-mode-switch" aria-label="步态动作状态" disabled>
           <label><input type="radio" name="gait-edit-mode" value="readonly" checked disabled />只读</label>
           <label><input type="radio" name="gait-edit-mode" value="editable" disabled />编辑</label>

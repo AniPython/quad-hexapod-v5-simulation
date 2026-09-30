@@ -244,6 +244,9 @@ canvas {
 #timeline-panel .motion-metadata label, #custom-gait-panel .motion-metadata label { color: #64748b; white-space: nowrap; }
 #timeline-panel .motion-metadata input, #custom-gait-panel .motion-metadata input { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
 #timeline-panel .motion-metadata input:disabled, #custom-gait-panel .motion-metadata input:disabled { opacity: .55; }
+#custom-gait-panel .gait-steps { display: inline-flex; align-items: center; gap: 6px; color: #64748b; white-space: nowrap; }
+#gait-motion-steps { box-sizing: border-box; width: 60px; min-width: 60px; padding: 6px 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; font: inherit; text-align: left; }
+#gait-motion-steps:disabled { opacity: .55; }
 .edit-mode-switch { display: flex; flex: none; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; }
 .edit-mode-switch label { display: inline-flex; align-items: center; gap: 4px; color: #526176; white-space: nowrap; cursor: pointer; }
 .edit-mode-switch input { appearance: none; box-sizing: border-box; display: inline-grid; place-content: center; width: 15px; height: 15px; margin: 0; border: 1.5px solid #8292a8; border-radius: 50%; background: #fff; cursor: default; }

@@ -75,9 +75,10 @@ export function createOscillator(controller, {
   let loop = true;
   let name = '自定义步态动作';
   let description = '';
+  let steps = 3;
   let status = 'stopped';
   function getState() {
-    return { time, speed, loop, name, description, status, preset, parameters: Object.fromEntries(fields.map((field) => [field, [...parameters[field]]])) };
+    return { time, speed, loop, name, description, steps, status, preset, parameters: Object.fromEntries(fields.map((field) => [field, [...parameters[field]]])) };
   }
   function emit(reason) { onChange(getState(), reason); }
   function apply() {
@@ -101,6 +102,13 @@ export function createOscillator(controller, {
     description = nextDescription;
     emit('metadata');
   }
+  function setSteps(value) {
+    if (!Number.isSafeInteger(value) || value < 1 || !Number.isFinite(Math.max(...parameters.period) * value)) {
+      throw new Error('步数必须是大于 0 的整数');
+    }
+    steps = value;
+    emit('metadata');
+  }
   function seek(value) {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('预览时间必须是非负有限数字');
     time = value;
@@ -111,7 +119,7 @@ export function createOscillator(controller, {
   function setLoop(value) { loop = Boolean(value); emit('settings'); }
   function play() {
     if (status === 'playing') return;
-    if (!loop && time >= Math.max(...parameters.period)) time = 0;
+    if (!loop && time >= Math.max(...parameters.period) * steps) time = 0;
     status = 'playing';
     apply();
     emit('play');
@@ -139,13 +147,13 @@ export function createOscillator(controller, {
     if (status !== 'playing' || deltaMs === 0) return;
     const next = time + deltaMs * speed;
     if (!Number.isFinite(next)) throw new Error('振荡器播放时间超出有效范围');
-    const duration = Math.max(...parameters.period);
+    const duration = Math.max(...parameters.period) * steps;
     time = loop ? next : Math.min(next, duration);
     if (!loop && time >= duration) status = 'stopped';
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, steps: 3, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, steps, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
     if (data && Object.hasOwn(data, 'type') && data.type !== 'oscillator') {
@@ -168,8 +176,13 @@ export function createOscillator(controller, {
     }
     if (data.name !== undefined && (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 120)) throw new Error('动作名称无效');
     if (data.description !== undefined && (typeof data.description !== 'string' || data.description.length > 500)) throw new Error('动作说明无效');
+    const nextSteps = data.steps === undefined ? 3 : data.steps;
+    if (!Number.isSafeInteger(nextSteps) || nextSteps < 1 || !Number.isFinite(Math.max(...current.period) * nextSteps)) {
+      throw new Error('步数必须是大于 0 的整数');
+    }
     setParameters(current);
     setMetadata(data.name ?? '自定义步态动作', data.description ?? '');
+    setSteps(nextSteps);
   }
-  return { getState, setParameters, setMetadata, seek, setLoop, play, pause, stop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, setParameters, setMetadata, setSteps, seek, setLoop, play, pause, stop, setSpeed, tick, exportJSON, importJSON };
 }

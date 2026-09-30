@@ -132,18 +132,22 @@ test('带顺序标记的四数组按标记载入，错误顺序不会覆盖当�
   }
 });
 
-test('自定义步态可保存名称说明、定位预览并选择单次播放', () => {
+test('自定义步态保存步数，未循环时按步数播放', () => {
   let current;
   const engine = createOscillator({ applyPose: pose => (current = pose) });
   engine.setParameters(parameters());
   engine.setMetadata('测试步态', '四组参数');
+  engine.setSteps(2);
   engine.seek(250);
   near(current.LFU, 115);
   assert.equal(engine.getState().time, 250);
   engine.setLoop(false);
   engine.play();
   engine.tick(1000);
-  assert.equal(engine.getState().time, 1000);
+  assert.equal(engine.getState().time, 1250);
+  assert.equal(engine.getState().status, 'playing');
+  engine.tick(750);
+  assert.equal(engine.getState().time, 2000);
   assert.equal(engine.getState().status, 'stopped');
   engine.play();
   assert.equal(engine.getState().time, 0);
@@ -152,6 +156,13 @@ test('自定义步态可保存名称说明、定位预览并选择单次播放',
   engine.importJSON(json);
   assert.equal(engine.getState().name, '测试步态');
   assert.equal(engine.getState().description, '四组参数');
+  assert.equal(engine.getState().steps, 2);
+  assert.equal(JSON.parse(engine.exportJSON()).steps, 2);
+  for (const invalid of [0, -1, 1.5, NaN, Infinity, '3']) {
+    assert.throws(() => engine.setSteps(invalid), /步数/);
+    assert.throws(() => engine.importJSON(JSON.stringify({ ...JSON.parse(json), steps: invalid })), /步数/);
+    assert.equal(engine.exportJSON(), json);
+  }
 });
 
 test('关键帧和振荡器交替接管，暂停另一播放器且保留关键帧', () => {

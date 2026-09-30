@@ -54,6 +54,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   }));
   const name = get('gait-motion-name');
   const description = get('gait-motion-description');
+  const steps = get('gait-motion-steps');
   const radios = [...panel.querySelectorAll('[name="gait-edit-mode"]')];
   const scrub = get('gait-timeline-scrub');
   const previewTime = get('gait-preview-time');
@@ -127,7 +128,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   function renderTemporaryGaitButton() {
     const storedName = temporaryGaitJSON ? JSON.parse(temporaryGaitJSON).name : '';
     const gaitName = typeof storedName === 'string' ? storedName.trim() : '';
-    temporaryGaitButton.textContent = temporaryGaitJSON ? `临时步态-${gaitName || '未命名步态'}` : '未载入';
+    temporaryGaitButton.textContent = temporaryGaitJSON ? `临时动作-${gaitName || '未命名步态'}` : '未载入';
     temporaryGaitButton.title = temporaryGaitJSON ? '载入已保存的临时步态' : '将当前步态保存为临时步态';
     temporaryGaitButton.setAttribute('aria-pressed', String(activeTemporaryGait));
   }
@@ -179,6 +180,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     radios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
     name.disabled = !editable;
     description.disabled = !editable;
+    steps.disabled = !editable;
     fields.forEach((field) => {
       inputs[field].forEach((input) => { input.disabled = !editable; });
       selections[field].forEach((checkbox) => { checkbox.disabled = !editable; });
@@ -210,13 +212,15 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     renderTemporaryGaitButton();
     if (reason !== 'metadata' || document.activeElement !== name) name.value = state.name;
     if (reason !== 'metadata' || document.activeElement !== description) description.value = state.description;
+    if (reason !== 'metadata' || document.activeElement !== steps) steps.value = String(state.steps);
     const duration = Math.max(...state.parameters.period);
-    const displayTime = state.loop && state.status !== 'stopped' ? state.time % duration : Math.min(state.time, duration);
-    scrub.max = String(duration);
+    const previewRange = state.loop ? duration : duration * state.steps;
+    const displayTime = state.loop && state.status !== 'stopped' ? state.time % duration : Math.min(state.time, previewRange);
+    scrub.max = String(previewRange);
     scrub.value = String(displayTime);
     scrub.setAttribute('aria-valuetext', `${Math.round(displayTime)} 毫秒`);
     previewTime.textContent = `${Math.round(displayTime)}ms`;
-    previewDuration.textContent = `预览范围 0–${Math.round(duration)}ms`;
+    previewDuration.textContent = `预览范围 0–${Math.round(previewRange)}ms`;
     play.disabled = dirty || state.status === 'playing';
     pause.disabled = state.status !== 'playing';
     stop.disabled = false;
@@ -349,6 +353,20 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   listen(description, 'input', updateMetadata);
   listen(name, 'change', updateMetadata);
   listen(description, 'change', updateMetadata);
+  listen(steps, 'input', () => {
+    if (!/^\d+$/.test(steps.value)) return;
+    action(() => oscillator.setSteps(Number(steps.value)));
+  });
+  listen(steps, 'change', () => {
+    if (!oscillator) return;
+    try {
+      if (!/^\d+$/.test(steps.value)) throw new Error('步数必须是大于 0 的整数');
+      oscillator.setSteps(Number(steps.value));
+    } catch (error) {
+      steps.value = String(oscillator.getState().steps);
+      showMessage(error.message, true);
+    }
+  });
   listen(scrub, 'input', () => action(() => oscillator.seek(Number(scrub.value))));
   listen(play, 'click', () => action(() => oscillator.play()));
   listen(pause, 'click', () => action(() => oscillator.pause()));
@@ -472,6 +490,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
         type: 'oscillator',
         name: '未命名步态',
         description: '',
+        steps: 3,
         ...Object.fromEntries(Object.entries({ period: 2000, amplitude: 10, offset: 0, phase: 0 })
           .map(([field, value]) => [field, oscillatorServoOrder.map(() => value)])),
       }));
@@ -510,6 +529,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
       renderTemporaryGaitButton();
       oscillator.setParameters(parameters, id);
       oscillator.setMetadata(gaitOptions.find((option) => option.id === id)?.label ?? '自定义步态动作', '');
+      oscillator.setSteps(3);
       oscillator.play();
       showMessage('已载入内置步态，可在此预览或编辑参数。');
     },
