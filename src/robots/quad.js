@@ -44,6 +44,8 @@ export const quad = {
   // 原始 +X/+Y/+Z → 场景 -Z/-X/+Y；只转换根节点，局部标定数据保持原坐标。
   rootQuaternion: [-0.5, 0.5, 0.5, 0.5],
   calibration: 'quad-crouched-90-v1',
+  // 四足两级腿链需要更多内部约束迭代，避免 LFD 在连续电机驱动时交替过冲。
+  solver: { iterations: 48, internalPgsIterations: 8 },
   jointDefinitions, legAssemblies, bodyAttachments: ['Logo'], pivotGeometry, footPadCenters,
   stand: { LFU: 90, LFD: 30, LBU: 90, LBD: 30, RFU: 90, RFD: 30, RBU: 90, RBD: 30 },
   // 四足采用对角配对；前后同侧腿相差半周期。

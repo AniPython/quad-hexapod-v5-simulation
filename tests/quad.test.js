@@ -204,3 +204,47 @@ test('四足：六种关键帧步态在真实地面上连续三周期保持直�
     } finally { physics.dispose(); }
   }
 `));
+
+test('四足：六种振荡器步态连续播放时下关节无持续高频抖动且准确跟随目标', () => check(`
+  const { initPhysics, createRobotPhysics } = await load('physics');
+  await initPhysics();
+  for (const id of Object.keys(oscillatorGaits)) {
+    const robot = model.clone(true), scene = new Scene(), root = new Group();
+    scene.add(root); root.add(robot);
+    createRobotPivots(robot, bindRobotJoints(robot));
+    root.position.y -= new Box3().setFromObject(root, true).min.y;
+    root.updateWorldMatrix(true, true);
+    const physics = createRobotPhysics(robot, scene);
+    try {
+      physics.controller.applyPose(poses.stand);
+      for (let i = 0; i < 240; i++) physics.update(1000 / 120);
+      const oscillator = createOscillator(physics.controller);
+      oscillator.setParameters(oscillatorGaits[id]);
+      oscillator.play();
+      const names = ['LFD', 'LBD', 'RFD', 'RBD'];
+      const samples = Object.fromEntries(names.map(name => [name, { ripples: [], errors: [] }]));
+      let previous, previousDelta;
+      // 四个完整周期，跳过首周期的姿态过渡；量度真实物理角度，不平滑显示数据。
+      for (let i = 0; i < 864; i++) {
+        physics.update(1000 / 120, ms => oscillator.tick(ms));
+        const actual = physics.controller.getActualAngles(), target = physics.controller.getServoAngles();
+        const delta = Object.fromEntries(names.map(name => [name, actual[name] - (previous?.[name] ?? actual[name])]));
+        if (i >= 216) for (const name of names) {
+          samples[name].ripples.push(Math.abs(delta[name] - previousDelta[name]));
+          samples[name].errors.push(actual[name] - target[name]);
+        }
+        previous = actual; previousDelta = delta;
+      }
+      for (const name of names) {
+        const { ripples, errors } = samples[name];
+        ripples.sort((a, b) => a - b);
+        const p95 = ripples[Math.floor(ripples.length * .95)];
+        const rms = Math.sqrt(errors.reduce((sum, value) => sum + value * value, 0) / errors.length);
+        // 允许真实落脚冲击的少数尖峰，但不能出现逐步交替过冲，也不能靠迟滞消除抖动。
+        assert.ok(p95 < .4, id + ' ' + name + ' 高频角度跳动 p95=' + p95);
+        assert.ok(rms < 2, id + ' ' + name + ' 目标跟随误差 RMS=' + rms);
+      }
+      assert.equal(physics.controller.getServoAngles().LFD, sampleOscillators(oscillatorGaits[id], oscillator.getState().time).LFD);
+    } finally { physics.dispose(); }
+  }
+`));

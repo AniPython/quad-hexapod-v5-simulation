@@ -3,6 +3,7 @@ import { activeRobot } from './robotProfile.js';
 import { bodyAttachments } from './joints.js';
 
 export const physicalConfig = Object.freeze({
+  solver: Object.freeze(activeRobot.solver ?? { iterations: 48, internalPgsIterations: 1 }),
   sg90: Object.freeze({
     maxSpeedDegPerSecond: 500, // 0.12s / 60°。
     maxTorqueNm: 1.8 * 9.80665 * 0.01, // 1.8 kg·cm。
