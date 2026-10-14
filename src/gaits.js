@@ -1,8 +1,9 @@
+import { activeRobot } from './robotProfile.js';
 import { poses } from './poses.js';
 import { previousModelAngleShift } from './modelCalibration.js';
 
 // 对角三角分组：任意时刻最多只抬起一组三条腿。
-export const tripodGroups = Object.freeze({
+export const tripodGroups = Object.freeze(activeRobot.gaitGroups ?? {
   A: Object.freeze(['LF', 'RM', 'LB']),
   B: Object.freeze(['RF', 'LM', 'RB']),
 });
@@ -18,7 +19,7 @@ export const gaitOptions = Object.freeze([
 
 // 侧行时将摆腿弧线转向左右；中腿受 0～180° 行程限制，保留少量前后分量。
 // direction 表示增大上关节角度时足部在世界 X 轴上的方向。
-export const crabLegs = Object.freeze({
+export const crabLegs = Object.freeze(activeRobot.crabLegs ?? {
   LF: { center: 138, direction: 1 }, LM: { center: 54, direction: -1 },
   LB: { center: 49, direction: -1 }, RF: { center: 139, direction: -1 },
   RM: { center: 54, direction: 1 }, RB: { center: 51, direction: 1 },
@@ -38,7 +39,7 @@ const phases = [
 
 export function createTripodGait(id) {
   const option = gaitOptions.find((gait) => gait.id === id);
-  if (!option) throw new Error(`未知三角步态：${id}`);
+  if (!option) throw new Error(`未知步态：${id}`);
   const keyframes = phases.map((phase) => {
     const servos = { ...poses.stand };
     for (const [group, legs] of Object.entries(tripodGroups)) {

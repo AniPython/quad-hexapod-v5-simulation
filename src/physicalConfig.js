@@ -1,3 +1,4 @@
+import { activeRobot } from './robotProfile.js';
 // 长度按米、质量按 kg、力矩按 N·m。SG90 数值以 4.8V 标称值为起点，具体实物仍需校准。
 import { bodyAttachments } from './joints.js';
 
@@ -9,7 +10,7 @@ export const physicalConfig = Object.freeze({
     dampingNmSecondPerRad: 0.1, // 电机旋转阻尼，单位 N·m·s/rad，用于抑制关节运动中的振荡。
   }),
   mass: Object.freeze({
-    chassisKg: 0.070, // 身体及四个 LOGO 附件的合计估值，不重复计入装饰件质量。
+    chassisKg: 0.070, // 身体及固定附件的合计估值；四足实测质量待校准，不重复计入装饰件质量。
     upperServoKg: 0.012, // 每个固定在身体上的上舵机质量，单位 kg，当前为 9g。
     upperLinkKg: 0.008, // 每个上肢连接件的质量，单位 kg，当前为 8g。
     lowerServoKg: 0.012, // 每个固定在下肢上的下舵机质量，单位 kg，当前为 9g。
@@ -22,10 +23,10 @@ export const physicalConfig = Object.freeze({
 });
 
 export function massForPart(name, group) {
-  if (name === '身体') return physicalConfig.mass.chassisKg;
+  if (name === activeRobot.bodyNode) return physicalConfig.mass.chassisKg;
   if (bodyAttachments.includes(name)) return 0;
   if (name.startsWith('SG90')) return group === '身体' ? physicalConfig.mass.upperServoKg : physicalConfig.mass.lowerServoKg;
-  if (name.startsWith('上肢')) return physicalConfig.mass.upperLinkKg;
-  if (name.startsWith('下肢')) return physicalConfig.mass.lowerLimbKg;
+  if (activeRobot.legAssemblies.some(leg => leg.upperLink === name)) return physicalConfig.mass.upperLinkKg;
+  if (activeRobot.legAssemblies.some(leg => leg.lowerLimb === name)) return physicalConfig.mass.lowerLimbKg;
   throw new Error(`未知质量配置：${name}`);
 }

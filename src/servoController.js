@@ -13,7 +13,7 @@ function axisVector(axis) {
   return new Vector3(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0);
 }
 
-// 先检查全部装配关系，再建立六条“上枢轴 → 下枢轴”运动链。
+// 先检查全部装配关系，再为各腿建立“上枢轴 → 下枢轴”运动链。
 export function createRobotPivots(model, bindings) {
   const plans = new Map();
   for (const [name, config] of Object.entries(robotConfig)) {

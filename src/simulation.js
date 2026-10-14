@@ -1,3 +1,4 @@
+import { activeRobot } from './robotProfile.js';
 import { Vector3 } from 'three';
 import { createRobotPhysics } from './physics.js';
 import { createServoController } from './servoController.js';
@@ -50,7 +51,7 @@ export function createSimulation(model, scene) {
     },
     getBodyPosition() {
       return enabled ? new Vector3().copy(physics.bindings[0].body.translation())
-        : preview.getObjectByName('身体').getWorldPosition(new Vector3());
+        : preview.getObjectByName(activeRobot.bodyNode).getWorldPosition(new Vector3());
     },
     dispose() {
       physics.dispose();

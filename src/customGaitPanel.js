@@ -1,3 +1,4 @@
+import { activeRobot, servoCount, robotStorageKey } from './robotProfile.js';
 import { validateOscillatorParameters } from './oscillator.js';
 import { oscillatorGaits, oscillatorServoOrder } from './oscillatorGaits.js';
 import { gaitOptions } from './gaits.js';
@@ -9,12 +10,12 @@ const gaitServos = [
   ['LFD', '左前下'], ['LFU', '左前上'], ['RFU', '右前上'], ['RFD', '右前下'],
   ['LMD', '左中下'], ['LMU', '左中上'], ['RMU', '右中上'], ['RMD', '右中下'],
   ['LBD', '左后下'], ['LBU', '左后上'], ['RBU', '右后上'], ['RBD', '右后下'],
-];
+].filter(([name]) => oscillatorServoOrder.includes(name));
 const gaitServoOrder = gaitServos.map(([name]) => name);
 const displayIndices = gaitServoOrder.map((name) => oscillatorServoOrder.indexOf(name));
 
 export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {}) {
-  const temporaryGaitStorageKey = 'ani-robot-simulation.temporary-gait.v1';
+  const temporaryGaitStorageKey = robotStorageKey('temporary-gait');
   const panel = document.querySelector('#custom-gait-panel');
   const get = (id) => panel.querySelector(`#${id}`);
   const selections = {};
@@ -281,19 +282,19 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     const match = /^\[([\s\S]*)\]$/.exec(arrayInput.value.trim());
     if (!match) {
       arrayInput.setAttribute('aria-invalid', 'true');
-      showMessage(`${fieldLabels[field]}数组格式不正确：请使用方括号包裹，以英文逗号分隔 12 个整数。`, true);
+      showMessage(`${fieldLabels[field]}数组格式不正确：请使用方括号包裹，以英文逗号分隔 ${servoCount} 个整数。`, true);
       return;
     }
     const entries = match[1].trim() ? match[1].split(',').map((entry) => entry.trim()) : [];
     if (entries.length !== inputs[field].length) {
       arrayInput.setAttribute('aria-invalid', 'true');
-      showMessage(`${fieldLabels[field]}数组必须包含 12 个整数，当前有 ${entries.length} 个元素。`, true);
+      showMessage(`${fieldLabels[field]}数组必须包含 ${servoCount} 个整数，当前有 ${entries.length} 个元素。`, true);
       return;
     }
     const values = entries.map(Number);
     if (entries.some((entry, index) => !/^-?\d+$/.test(entry) || !Number.isSafeInteger(values[index]))) {
       arrayInput.setAttribute('aria-invalid', 'true');
-      showMessage(`${fieldLabels[field]}数组的 12 个元素必须全部为整数，且不能超出安全整数范围。`, true);
+      showMessage(`${fieldLabels[field]}数组的 ${servoCount} 个元素必须全部为整数，且不能超出安全整数范围。`, true);
       return;
     }
     values.forEach((value, index) => {
@@ -301,7 +302,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
       edited[field].add(index);
     });
     closeArrayPanel();
-    markParameterChanged(`已填入 12 个${fieldLabels[field]}，点击“应用参数”生效。`);
+    markParameterChanged(`已填入 ${servoCount} 个${fieldLabels[field]}，点击“应用参数”生效。`);
   }));
   listen(arrayCancel, 'click', closeArrayPanel);
   listen(arrayClose, 'click', closeArrayPanel);
@@ -378,7 +379,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     const url = URL.createObjectURL(new Blob([oscillator.exportJSON()], { type: 'application/json' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'hexapod-gait.json';
+    anchor.download = `${activeRobot.id}-gait.json`;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showMessage('已保存步态动作 JSON。');
@@ -487,7 +488,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
       setEditable(false);
       activeTemporaryGait = false;
       oscillator.importJSON(JSON.stringify({
-        type: 'oscillator',
+        type: 'oscillator', robot: activeRobot.id,
         name: '未命名步态',
         description: '',
         steps: 3,
@@ -509,6 +510,26 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   listen(document, 'visibilitychange', () => { if (document.hidden) oscillator?.pause(); });
   renderTemporaryGaitButton();
   return {
+    captureDraft() {
+      return { editable, dirty, activeTemporaryGait,
+        values: Object.fromEntries(fields.map(field => [field, inputs[field].map(input => input.value)])),
+        selections: Object.fromEntries(fields.map(field => [field, selections[field].map(input => input.checked)])),
+        edited: Object.fromEntries(fields.map(field => [field, [...edited[field]]])),
+      };
+    },
+    restoreDraft(draft) {
+      if (!draft) return;
+      activeTemporaryGait = Boolean(draft.activeTemporaryGait);
+      dirty = Boolean(draft.dirty);
+      setEditable(Boolean(draft.editable));
+      fields.forEach(field => {
+        inputs[field].forEach((input, i) => { input.value = draft.values[field][i]; });
+        selections[field].forEach((input, i) => { input.checked = Boolean(draft.selections[field][i]); });
+        edited[field] = new Set(draft.edited[field]);
+      });
+      render();
+      if (dirty) showMessage('已恢复尚未应用的参数，点击“应用参数”生效。');
+    },
     connect(nextOscillator) {
       oscillator = nextOscillator;
       [scrub, play, pause, stop, loop, speed, newMotion, load, save, sample].forEach((control) => { control.disabled = false; });

@@ -1,3 +1,5 @@
+import { activeRobot, prepareRobotModel, servoCount } from './robotProfile.js';
+import { initializeRobotSelection } from './robotSelection.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -94,6 +96,19 @@ function setActionMode(mode, pause = true) {
 actionModeButtons.forEach((button) => button.addEventListener('click', () => setActionMode(button.dataset.actionMode)));
 setActionMode('keyframes', false);
 
+const robotSelection = initializeRobotSelection({
+  capture: () => {
+    if (!timeline || !oscillator || !simulation) return null;
+    pausePlayers();
+    return {
+      timeline: timeline.exportJSON(), timelineState: timeline.getState(),
+      oscillator: oscillator.exportJSON(), oscillatorState: oscillator.getState(),
+      timelineDraft: timelinePanel.captureDraft(), oscillatorDraft: customGaitPanel.captureDraft(),
+      pose: simulation.controller.getServoAngles(), physics: simulation.enabled, mode: activeActionMode,
+    };
+  },
+});
+
 function resetSceneToOrigin() {
   timelinePanel.deactivateTemporaryAction();
   pausePlayers();
@@ -157,7 +172,7 @@ scene.add(ambientLight, directionalLight);
 
 // 使用外层分组调整位置，保留 GLB 内所有节点的原始变换和比例。
 const modelRoot = new THREE.Group();
-modelRoot.name = 'HexapodModelRoot';
+modelRoot.name = `${activeRobot.id}ModelRoot`;
 // 外层只负责初始化居中；运行期间身体位移、转向和高度全部由物理求解。
 const locomotionRoot = new THREE.Group();
 locomotionRoot.name = 'LocomotionRoot';
@@ -183,12 +198,12 @@ function disposeModel(model) {
   resources.forEach((resource) => resource.dispose());
 }
 
-// Vite 将 public/models/hexapod.glb 映射到此 URL。
+// 从当前型号配置加载 public/models 下的 GLB。
 const loader = new GLTFLoader();
 loader.load(
-  '/models/hexapod.glb',
+  activeRobot.modelUrl,
   (gltf) => {
-    const model = gltf.scene;
+    const model = prepareRobotModel(gltf.scene);
     if (disposed) {
       disposeModel(model);
       return;
@@ -204,11 +219,11 @@ loader.load(
         parentName: node.parent?.name ?? null,
       });
     });
-    console.group('六足机器人 Scene Graph（空字符串表示节点未命名）');
+    console.group(`${activeRobot.label} Scene Graph（空字符串表示节点未命名）`);
     console.table(nodes);
     console.groupEnd();
 
-    // 建立 12 个逻辑舵机与模型零件的绑定，失败时仍保留模型显示。
+    // 建立当前型号全部逻辑舵机与零件的绑定，失败时仍保留模型显示。
     try {
       robotJoints = bindRobotJoints(model);
       console.group('SG90 ↔ 模型节点映射（几何推定，尚未校准）');
@@ -225,7 +240,7 @@ loader.load(
       console.groupEnd();
       createRobotPivots(model, robotJoints);
       jointsReady = true;
-      console.log('12 舵机控制配置（枢轴由网格估算，尚未实物校准）：', robotConfig);
+      console.log(`${servoCount} 舵机控制配置（枢轴由网格估算，尚未实物校准）：`, robotConfig);
     } catch (error) {
       servoPanel.fail('关节初始化失败，请查看控制台。');
       timelinePanel.fail('关节初始化失败，时间轴暂不可用。');
@@ -299,6 +314,25 @@ loader.load(
 
         collisionButton.disabled = false;
         physicsSwitch.disabled = false;
+        robotSelection.restore(saved => {
+          timeline.importJSON(saved.timeline);
+          timeline.setLoop(saved.timelineState.loop);
+          timeline.setSpeed(saved.timelineState.speed);
+          timeline.seek(saved.timelineState.time);
+          oscillator.importJSON(saved.oscillator);
+          // importJSON 校验数据后恢复预设身份；否则内置按钮无法正确高亮。
+          oscillator.setParameters(oscillator.getState().parameters, saved.oscillatorState.preset);
+          oscillator.setLoop(saved.oscillatorState.loop);
+          oscillator.setSpeed(saved.oscillatorState.speed);
+          oscillator.seek(saved.oscillatorState.time);
+          physicsSwitch.checked = saved.physics;
+          switchPhysics();
+          setActionMode(saved.mode, false);
+          timelinePanel.restoreDraft(saved.timelineDraft);
+          customGaitPanel.restoreDraft(saved.oscillatorDraft);
+          simulation.controller.applyPose(saved.pose);
+          servoPanel.syncAngles(saved.pose, '已恢复此型号的编辑内容，播放保持暂停');
+        });
       } catch (error) {
         if (disposed) return;
         physicsStatus.textContent = '物理关节初始化失败，请刷新重试。';
@@ -321,7 +355,7 @@ loader.load(
     gaitPanel.fail();
     customGaitPanel.fail();
     physicsStatus.textContent = '模型加载失败，无法建立碰撞体。';
-    console.error('六足机器人模型加载失败，请确认 public/models/hexapod.glb 存在且为有效 GLB 文件。', error);
+    console.error(`${activeRobot.label}模型加载失败，请确认 ${activeRobot.modelUrl} 存在且为有效 GLB 文件。`, error);
   },
 );
 
@@ -372,6 +406,7 @@ renderer.setAnimationLoop((now) => {
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
+    robotSelection.dispose();
     collisionButton.removeEventListener('click', toggleColliders);
     physicsSwitch.removeEventListener('change', switchPhysics);
     simulation?.dispose();

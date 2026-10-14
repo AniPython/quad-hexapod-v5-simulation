@@ -43,7 +43,7 @@ export function createMotorController(joints) {
   function applyPose(pose) {
     if (!pose || typeof pose !== 'object' || Array.isArray(pose)
       || Object.keys(pose).length !== joints.size || Object.keys(pose).some(name => !joints.has(name))) {
-      throw new Error('姿态必须包含全部 12 个舵机目标');
+      throw new Error(`姿态必须包含全部 ${joints.size} 个舵机目标`);
     }
     for (const [name, { config }] of joints) {
       if (typeof pose[name] !== 'number' || !Number.isFinite(pose[name]) || pose[name] < config.min || pose[name] > config.max) {

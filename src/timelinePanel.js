@@ -1,9 +1,10 @@
+import { activeRobot, robotStorageKey } from './robotProfile.js';
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
 import { highlightJSON } from './jsonHighlight.js';
 import { robotConfig } from './robotConfig.js';
 
 export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryActionActivate = () => {} } = {}) {
-  const temporaryActionStorageKey = 'ani-robot-simulation.temporary-action.v1';
+  const temporaryActionStorageKey = robotStorageKey('temporary-action');
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
   const draftName = panel.querySelector('#keyframe-name');
@@ -321,7 +322,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'hexapod-motion.json';
+    anchor.download = `${activeRobot.id}-motion.json`;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showMessage(activeTemporaryAction
@@ -481,6 +482,19 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   }
   fail('正在加载机器人…');
   return {
+    captureDraft() {
+      return { editable, activeTemporaryAction, time: draftTime.value, name: draftName.value, editingSourceTime };
+    },
+    restoreDraft(draft) {
+      if (!draft) return;
+      activeTemporaryAction = Boolean(draft.activeTemporaryAction);
+      setEditMode(Boolean(draft.editable));
+      draftTime.value = draft.time;
+      draftName.value = draft.name;
+      editingSourceTime = draft.editingSourceTime;
+      syncMetadataFromTimeline();
+      render();
+    },
     connect(nextTimeline) {
       timeline = nextTimeline;
       panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = false; });

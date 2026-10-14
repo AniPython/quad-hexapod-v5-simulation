@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Robot Studio · 六足机器人动作编辑</title>
+    <title>Robot Studio · 机器人动作编辑</title>
   </head>
   <body>
     <main id="app" aria-label="可旋转、缩放和平移的三维场景">
@@ -13,6 +13,13 @@
       <header class="panel-header">
         <span class="panel-kicker">ROBOT STUDIO</span>
         <h1 id="servo-panel-title">动作控制</h1>
+        <label class="robot-selector" for="robot-model">机器人型号
+          <select id="robot-model" aria-describedby="robot-switch-hint">
+            <option value="hexapod">六足 · 12 舵机</option>
+            <option value="quad">四足 · 8 舵机</option>
+          </select>
+        </label>
+        <p id="robot-switch-hint" class="panel-description">切换后重新加载，当前编辑内容按型号保留。</p>
         <p class="panel-description">选择关键帧姿态、步态或正弦动作。</p>
       </header>
       <button id="reset-all" type="button">回到起点</button>
@@ -25,7 +32,7 @@
         <button id="toggle-colliders" type="button" aria-pressed="false" disabled>显示碰撞体</button>
         <p id="physics-status" class="panel-status" role="status">
           <span>重心高度: <strong id="physics-center-height">—</strong> mm</span>
-          <span>脚底接触: <strong id="physics-foot-contacts">—</strong>/6</span>
+          <span>脚底接触: <strong id="physics-foot-contacts">—</strong>/<span id="robot-foot-count">6</span></span>
         </p>
       </section>
       <div class="action-mode-switch" role="group" aria-label="动作类型">

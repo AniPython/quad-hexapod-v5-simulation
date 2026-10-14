@@ -1,3 +1,4 @@
+import { activeRobot } from './robotProfile.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { BoxGeometry, BufferAttribute, BufferGeometry, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { bodyAttachments, legAssemblies } from './joints.js';
@@ -65,9 +66,9 @@ export function createRobotPhysics(model, scene, {
     groundCollider = world.createCollider(RAPIER.ColliderDesc.cuboid(10, 0.025, 10)
       .setFriction(physicalConfig.friction.ground).setCollisionGroups(0x00010002), groundBody);
     model.updateWorldMatrix(true, true);
-    const commonRotation = requireNode('STEP_Root').getWorldQuaternion(new Quaternion()).normalize();
-    const plans = [{ name: '身体', anchor: requireNode('身体'),
-      meshes: ['身体', ...bodyAttachments, ...legAssemblies.map(leg => robotConfig[`${leg.name}U`].servoNode)] }];
+    const commonRotation = requireNode(activeRobot.rootNode).getWorldQuaternion(new Quaternion()).normalize();
+    const plans = [{ name: '身体', anchor: requireNode(activeRobot.bodyNode),
+      meshes: [activeRobot.bodyNode, ...bodyAttachments, ...legAssemblies.map(leg => robotConfig[`${leg.name}U`].servoNode)] }];
     for (const leg of legAssemblies) {
       plans.push({ name: `${leg.name}U`, anchor: requireNode(robotConfig[`${leg.name}U`].node), meshes: [leg.upperLink] });
       plans.push({ name: `${leg.name}D`, anchor: requireNode(robotConfig[`${leg.name}D`].node),
@@ -112,7 +113,7 @@ export function createRobotPhysics(model, scene, {
       if (plan.name.endsWith('D')) {
         // 使用新版装配中的真实脚端位置，避免趴下时将脚垫误放到膝部。
         const local = new Vector3(...footPadCenters[plan.name.slice(0, 2)])
-          .applyMatrix4(requireNode('STEP_Root').matrixWorld).applyMatrix4(inverse);
+          .applyMatrix4(requireNode(activeRobot.rootNode).matrixWorld).applyMatrix4(inverse);
         const pad = world.createCollider(RAPIER.ColliderDesc.ball(0.0025)
           .setTranslation(local.x, local.y, local.z).setMass(0)
           .setFriction(physicalConfig.friction.foot).setCollisionGroups(0x00020001)

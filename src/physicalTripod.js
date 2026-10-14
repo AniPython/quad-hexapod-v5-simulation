@@ -1,3 +1,4 @@
+import { activeRobot } from './robotProfile.js';
 import { createTripodGait } from './gaits.js';
 import { poses } from './poses.js';
 
@@ -7,10 +8,10 @@ export const physicalTripodCompensation = Object.freeze({ forwardRightSwing: 1.2
 
 export function createPhysicalTripodGait(id) {
   const action = createTripodGait(id);
-  const factor = id === 'forward' ? physicalTripodCompensation.forwardRightSwing
+  const factor = activeRobot.id === 'quad' ? 1 : id === 'forward' ? physicalTripodCompensation.forwardRightSwing
     : id === 'backward' ? physicalTripodCompensation.backwardRightSwing : 1;
   for (const frame of action.keyframes) {
-    for (const leg of ['RF', 'RM', 'RB']) {
+    for (const { name: leg } of activeRobot.legAssemblies.filter(leg => leg.name.startsWith('R'))) {
       const center = poses.stand[`${leg}U`];
       frame.servos[`${leg}U`] = center + (frame.servos[`${leg}U`] - center) * factor;
     }

@@ -24,7 +24,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     poseButtons.set(option.id, button);
   }
   container.replaceChildren();
-  const gridOrder = ['LFD', 'LFU', 'RFU', 'RFD', 'LMD', 'LMU', 'RMU', 'RMD', 'LBD', 'LBU', 'RBU', 'RBD'];
+  const gridOrder = ['LFD', 'LFU', 'RFU', 'RFD', 'LMD', 'LMU', 'RMU', 'RMD', 'LBD', 'LBU', 'RBU', 'RBD'].filter(name => Object.hasOwn(robotConfig, name));
   const labelForServo = Object.fromEntries(servoGroups.flatMap(group => [['U', '上'], ['D', '下']].map(([suffix, label]) => [`${group.name}${suffix}`, `${group.label}${label}`])));
   for (const name of gridOrder) {
       const labelText = labelForServo[name];

@@ -1,3 +1,4 @@
+import { activeRobot, validateMotionRobot } from './robotProfile.js';
 import { robotConfig } from './robotConfig.js';
 import { angleSpace, legacyPoseToLogical } from './angleConvention.js';
 import { modelCalibration, previousModelPoseToCurrent } from './modelCalibration.js';
@@ -17,7 +18,7 @@ export function validateKeyframes(input, config = robotConfig) {
     if (!servos || typeof servos !== 'object' || Array.isArray(servos)
       || Object.keys(servos).length !== names.length
       || Object.keys(servos).some((name) => !Object.hasOwn(config, name))) {
-      throw new Error('每个关键帧必须包含完整的 12 个舵机角度');
+      throw new Error(`每个关键帧必须包含完整的 ${names.length} 个舵机角度`);
     }
     for (const name of names) {
       const angle = servos[name];
@@ -208,12 +209,13 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ type: 'keyframes', name: actionName, description, keyframes: getState().keyframes,
+    return JSON.stringify({ type: 'keyframes', robot: activeRobot.id, name: actionName, description, keyframes: getState().keyframes,
       ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
     }, null, 2);
   }
   function importJSON(json) {
     const data = JSON.parse(json);
+    validateMotionRobot(data);
     if (data && Object.hasOwn(data, 'type') && data.type !== 'keyframes') {
       throw new Error('动作文件 type 必须是 "keyframes"');
     }

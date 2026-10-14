@@ -1,0 +1,206 @@
+import test from 'node:test';
+import { Worker } from 'node:worker_threads';
+
+// 每个检查在独立模块环境选择四足，避免影响 --test-isolation=none 下的六足测试。
+const setup = `
+  const assert = (await import('node:assert/strict')).default;
+  const { readFile } = await import('node:fs/promises');
+  const { Box3, Group, Scene, Vector3 } = await import('three');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  globalThis.location = { search: '?robot=quad' };
+  const base = ${JSON.stringify(new URL('../', import.meta.url).href)};
+  const load = name => import(new URL('src/' + name + '.js', base));
+  const { activeRobot, prepareRobotModel, resolveRobotId, robotStorageKey } = await load('robotProfile');
+  const { bindRobotJoints, legAssemblies } = await load('joints');
+  const { robotConfig } = await load('robotConfig');
+  const { createRobotPivots, createServoController } = await load('servoController');
+  const { poses } = await load('poses');
+  const { createPhysicalTripodGait } = await load('physicalTripod');
+  const { createTimeline, validateKeyframes, sampleKeyframes } = await load('timeline');
+  const { createOscillator, validateOscillatorParameters, sampleOscillators } = await load('oscillator');
+  const { oscillatorGaits, oscillatorServoOrder } = await load('oscillatorGaits');
+  const bytes = await readFile(new URL('public/models/quad.glb', base));
+  const model = prepareRobotModel((await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene);
+  const nearMatrix = (a, b) => a.elements.forEach((v, i) => assert.ok(Math.abs(v - b.elements[i]) < 1e-7));
+  const foot = leg => new Vector3(...activeRobot.footPadCenters[leg.name]).applyMatrix4(model.getObjectByName(leg.lowerLimb).matrixWorld);
+`;
+
+function check(body) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(`(async () => { ${setup}\n${body}\n })().catch(error => { throw error; });`, { eval: true });
+    worker.on('error', reject);
+    worker.on('exit', code => code === 0 ? resolve() : reject(new Error(`四足检查退出码 ${code}`)));
+  });
+}
+
+test('四足：CAD 前左上转换、八舵机绑定及原始装配保持正确', () => check(`
+  assert.equal(activeRobot.id, 'quad');
+  assert.equal(resolveRobotId('?robot=unknown'), 'hexapod');
+  assert.equal(resolveRobotId('?robot=__proto__'), 'hexapod');
+  assert.equal(robotStorageKey('temporary-gait'), 'ani-robot-simulation.temporary-gait.quad.v1');
+  const root = model.getObjectByName('STEP_Root');
+  for (const [axis, expected] of [[[1,0,0],[0,0,-1]], [[0,1,0],[-1,0,0]], [[0,0,1],[0,1,0]]]) {
+    assert.ok(new Vector3(...axis).transformDirection(root.matrixWorld).distanceTo(new Vector3(...expected)) < 1e-10);
+  }
+  const bindings = bindRobotJoints(model);
+  assert.equal(bindings.size, 8);
+  const center = new Box3().setFromObject(model.getObjectByName('body'), true).getCenter(new Vector3());
+  for (const leg of legAssemblies) {
+    const p = new Box3().setFromObject(bindings.get(leg.name + 'U').object, true).getCenter(new Vector3());
+    assert.ok(leg.name.startsWith('L') ? p.x < center.x : p.x > center.x);
+    assert.ok(leg.name.endsWith('F') ? p.z < center.z : p.z > center.z);
+  }
+  const before = [];
+  model.traverse(node => { if (node.isMesh) before.push([node, node.matrixWorld.clone()]); });
+  createRobotPivots(model, bindings);
+  const controller = createServoController(model);
+  model.updateWorldMatrix(true, true);
+  before.forEach(([node, matrix]) => nearMatrix(node.matrixWorld, matrix));
+  for (const [name, binding] of bindings) {
+    controller.resetAllAngles();
+    controller.setServoAngle(name, 110);
+    model.updateWorldMatrix(true, true);
+    for (const [node, matrix] of before) {
+      if (binding.assembly.movingParts.includes(node)) assert.ok(!node.matrixWorld.equals(matrix));
+      else nearMatrix(node.matrixWorld, matrix);
+    }
+  }
+  controller.resetAllAngles();
+  model.updateWorldMatrix(true, true);
+  before.forEach(([node, matrix]) => nearMatrix(node.matrixWorld, matrix));
+`));
+
+test('四足：所有轴心位于真实舵机输出端，站立区的控制方向一致', () => check(`
+  const bindings = bindRobotJoints(model);
+  for (const [name, config] of Object.entries(robotConfig)) {
+    const vertices = bindings.get(name).object.geometry.getAttribute('position');
+    const center = new Vector3(...config.pivotPosition), axis = new Vector3(...config.pivotAxis);
+    let samples = 0;
+    for (let i = 0; i < vertices.count; i++) {
+      const delta = new Vector3().fromBufferAttribute(vertices, i).sub(center);
+      if (Math.abs(delta.dot(axis)) < 2e-6 && Math.min(Math.abs(delta.length() - .0025), Math.abs(delta.length() - .00075)) < 2e-6) samples++;
+    }
+    assert.ok(samples >= 20, name + ' 输出轴圆心/方向不匹配，样本 ' + samples);
+  }
+  createRobotPivots(model, bindings);
+  const controller = createServoController(model);
+  for (const pose of Object.values(poses)) { assert.equal(Object.keys(pose).length, 8); controller.applyPose(pose); }
+  for (const leg of legAssemblies) {
+    for (const suffix of ['U', 'D']) {
+      controller.applyPose(poses.stand);
+      const name = leg.name + suffix;
+      controller.setServoAngle(name, poses.stand[name] + 10);
+      const more = foot(leg);
+      controller.setServoAngle(name, poses.stand[name] - 10);
+      const less = foot(leg);
+      assert.ok(suffix === 'U' ? more.z < less.z - .001 : more.y > less.y + .001, name + ' 方向不正确');
+    }
+  }
+`));
+
+test('四足：关键帧/振荡器为八舵机，对角相位独立且文件不能跨型号误载', () => check(`
+  createRobotPivots(model, bindRobotJoints(model));
+  const controller = createServoController(model);
+  const timeline = createTimeline(controller), oscillator = createOscillator(controller);
+  assert.deepEqual(oscillatorServoOrder, ['LFD','LFU','RFU','RFD','LBD','LBU','RBU','RBD']);
+  for (const id of Object.keys(oscillatorGaits)) {
+    const action = createPhysicalTripodGait(id);
+    validateKeyframes(action.keyframes);
+    assert.deepEqual(action.keyframes[0].servos, action.keyframes.at(-1).servos);
+    timeline.replaceAction(action); timeline.play(); timeline.tick(400); timeline.pause();
+    const keyJSON = timeline.exportJSON();
+    assert.equal(JSON.parse(keyJSON).robot, 'quad');
+    timeline.importJSON(keyJSON); assert.equal(timeline.exportJSON(), keyJSON);
+    validateOscillatorParameters(oscillatorGaits[id]);
+    oscillator.setParameters(oscillatorGaits[id]);
+    const phases = Object.fromEntries(oscillatorServoOrder.map((name, i) => [name, oscillatorGaits[id].phase[i]]));
+    assert.equal(phases.LFD, phases.RBD); assert.equal(phases.RFD, phases.LBD);
+    assert.equal(Math.abs(phases.LFD - phases.LBD), 180);
+    const oscJSON = oscillator.exportJSON();
+    oscillator.importJSON(oscJSON); assert.equal(oscillator.exportJSON(), oscJSON);
+    for (const [player, json] of [[timeline, keyJSON], [oscillator, oscJSON]]) {
+      for (const robot of ['hexapod', 'unknown', null, undefined]) {
+        assert.throws(() => player.importJSON(JSON.stringify({ ...JSON.parse(json), robot })), /型号/);
+        assert.equal(player.exportJSON(), json);
+      }
+    }
+    for (const time of [0, 250, 900, 1500, 1800]) {
+      controller.applyPose(sampleOscillators(oscillatorGaits[id], time));
+      controller.applyPose(sampleKeyframes(action.keyframes, time));
+    }
+  }
+  assert.throws(() => validateOscillatorParameters({ ...oscillatorGaits.forward, period: Array(12).fill(1800) }), /8 位/);
+`));
+
+test('四足：真实物理建立九刚体、八关节、四脚垫，Logo 固定且模式切换保留目标', () => check(`
+  const { initPhysics } = await load('physics');
+  const { createSimulation } = await load('simulation');
+  await initPhysics();
+  const scene = new Scene(), root = new Group(); scene.add(root); root.add(model);
+  createRobotPivots(model, bindRobotJoints(model));
+  root.position.y -= new Box3().setFromObject(root, true).min.y;
+  root.updateWorldMatrix(true, true);
+  const simulation = createSimulation(model, scene), physics = simulation.physics;
+  try {
+    assert.equal(physics.bindings.length, 9);
+    assert.equal(physics.world.impulseJoints.len(), 8);
+    assert.equal(physics.feet.size, 4);
+    assert.equal(physics.robotColliderCount, 22);
+    assert.equal(physics.world.colliders.len(), 23);
+    assert.throws(() => simulation.controller.applyPose({ LFU: 90 }), /8 个舵机/);
+    const chassis = model.getObjectByName('body'), logo = model.getObjectByName('Logo');
+    const relative = () => { model.updateWorldMatrix(true, true); return chassis.matrixWorld.clone().invert().multiply(logo.matrixWorld); };
+    const before = relative();
+    assert.equal(logo.parent, physics.bindings[0].visual);
+    simulation.controller.applyPose(poses.stand);
+    for (let i = 0; i < 240; i++) simulation.update(1000 / 120, () => {});
+    nearMatrix(relative(), before);
+    assert.ok(physics.getFootContacts().length >= 3);
+    const up = new Vector3(0, 0, 1).applyQuaternion(physics.bindings[0].visual.getWorldQuaternion(new (await import('three')).Quaternion()));
+    assert.ok(up.y > .9, '站立机身应保持直立');
+    simulation.setEnabled(false);
+    assert.deepEqual(simulation.controller.getServoAngles(), poses.stand);
+    simulation.controller.applyPose(poses.liftLeftFront);
+    assert.ok(simulation.getBodyPosition().toArray().every(Number.isFinite));
+    simulation.setEnabled(true);
+    assert.deepEqual(simulation.controller.getServoAngles(), poses.liftLeftFront);
+    for (let i = 0; i < 60; i++) simulation.update(1000 / 120, () => {});
+    nearMatrix(relative(), before);
+  } finally { simulation.dispose(); }
+`));
+
+test('四足：六种关键帧步态在真实地面上连续三周期保持直立并向目标方向运动', () => check(`
+  const { initPhysics, createRobotPhysics } = await load('physics');
+  const { Quaternion } = await import('three');
+  await initPhysics();
+  for (const id of Object.keys(oscillatorGaits)) {
+    const robot = model.clone(true), scene = new Scene(), root = new Group();
+    scene.add(root); root.add(robot);
+    createRobotPivots(robot, bindRobotJoints(robot));
+    root.position.y -= new Box3().setFromObject(root, true).min.y;
+    root.updateWorldMatrix(true, true);
+    const physics = createRobotPhysics(robot, scene);
+    try {
+      physics.controller.applyPose(poses.stand);
+      for (let i = 0; i < 240; i++) physics.update(1000 / 120);
+      const start = { ...physics.bindings[0].body.translation() };
+      const action = createPhysicalTripodGait(id);
+      for (let i = 0; i < 648; i++) {
+        physics.controller.applyPose(sampleKeyframes(action.keyframes, (i * 1000 / 120) % 1800));
+        physics.update(1000 / 120);
+      }
+      const end = physics.bindings[0].body.translation();
+      const q = new Quaternion().copy(physics.bindings[0].body.rotation());
+      assert.ok(new Vector3(0, 0, 1).applyQuaternion(q).y > .9, id + ' 机身倾倒');
+      assert.ok(physics.getFootContacts().length >= 2, id + ' 失去支撑');
+      if (id === 'forward') assert.ok(end.z < start.z - .02);
+      if (id === 'backward') assert.ok(end.z > start.z + .02);
+      if (id === 'strafeLeft') assert.ok(end.x < start.x - .01);
+      if (id === 'strafeRight') assert.ok(end.x > start.x + .01);
+      const front = new Vector3(1, 0, 0).applyQuaternion(q);
+      const yaw = Math.atan2(-front.x, -front.z);
+      if (id === 'turnLeft') assert.ok(yaw > .2);
+      if (id === 'turnRight') assert.ok(yaw < -.2);
+    } finally { physics.dispose(); }
+  }
+`));

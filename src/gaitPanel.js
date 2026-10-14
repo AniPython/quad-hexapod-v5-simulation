@@ -1,3 +1,4 @@
+import { activeRobot } from './robotProfile.js';
 import { gaitOptions } from './gaits.js';
 import { createPhysicalTripodGait } from './physicalTripod.js';
 
@@ -52,7 +53,7 @@ export function createGaitPanel({ onOscillatorPreset = () => {}, onModeChange = 
     if (active) {
       const status = { playing: '播放中', paused: '已暂停', stopped: '已停止', finished: '已结束' }[state.status];
       message.textContent = `${active.label} · ${status} · ${state.speed}×`;
-    } else message.textContent = '两组三足交替支撑，点击开始循环。';
+    } else message.textContent = activeRobot.id === 'quad' ? '对角腿交替步态，点击开始循环；可编辑参数调试。' : '两组三足交替支撑，点击开始循环。';
   }
   function renderOscillator(state) {
     oscillatorState = state;

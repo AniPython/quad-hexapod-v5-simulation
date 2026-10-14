@@ -1,3 +1,4 @@
+import { activeRobot, servoCount, validateMotionRobot } from './robotProfile.js';
 import { robotConfig } from './robotConfig.js';
 import { oscillatorGaits, oscillatorServoOrder } from './oscillatorGaits.js';
 import { angleSpace, legacyOscillatorsToLogical } from './angleConvention.js';
@@ -13,7 +14,7 @@ function readOrderedParameters(data, defaultOrder) {
   if (!Array.isArray(order) || order.length !== oscillatorServoOrder.length
     || new Set(order).size !== oscillatorServoOrder.length
     || order.some((name) => !oscillatorServoOrder.includes(name))) {
-    throw new Error('servoOrder 必须包含完整且不重复的 12 个舵机名称');
+    throw new Error(`servoOrder 必须包含完整且不重复的 ${servoCount} 个舵机名称`);
   }
   const indices = oscillatorServoOrder.map((name) => order.indexOf(name));
   return validateOscillatorParameters(Object.fromEntries(fields.map((field) => [field,
@@ -26,8 +27,8 @@ export function validateOscillatorParameters(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('振荡器参数必须是包含四个数组的对象');
   const result = {};
   for (const field of fields) {
-    if (!Array.isArray(input[field]) || input[field].length !== 12) {
-      throw new Error(`${field} 必须是 12 位数组`);
+    if (!Array.isArray(input[field]) || input[field].length !== servoCount) {
+      throw new Error(`${field} 必须是 ${servoCount} 位数组`);
     }
     result[field] = Array.from(input[field], (value, index) => {
       if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -153,9 +154,10 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ type: 'oscillator', name, description, steps, ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ type: 'oscillator', robot: activeRobot.id, name, description, steps, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
+    validateMotionRobot(data);
     if (data && Object.hasOwn(data, 'type') && data.type !== 'oscillator') {
       throw new Error('步态文件 type 必须是 "oscillator"');
     }
