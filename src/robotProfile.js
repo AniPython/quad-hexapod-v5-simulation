@@ -12,11 +12,12 @@ function freezeDeep(value) {
 export const robotProfiles = freezeDeep({ hexapod, quad });
 export function resolveRobotId(search = '') {
   const id = new URLSearchParams(search).get('robot');
-  return Object.hasOwn(robotProfiles, id) ? id : 'hexapod';
+  return Object.hasOwn(robotProfiles, id) ? id : 'quad';
 }
 
 // 型号是本次页面生命周期的固定依赖，切换时重新加载，防止混用两套关节状态。
-export const activeRobot = robotProfiles[resolveRobotId(globalThis.location?.search)];
+// 无浏览器 location 的模块调用保留六足基准；页面无型号参数时默认四足。
+export const activeRobot = robotProfiles[resolveRobotId(globalThis.location?.search ?? '?robot=hexapod')];
 export const servoCount = activeRobot.jointDefinitions.length;
 
 // 保留已有六足临时动作键；四足使用独立命名空间。

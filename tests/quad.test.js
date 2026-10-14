@@ -35,8 +35,8 @@ function check(body) {
 
 test('四足：CAD 前左上转换、八舵机绑定及原始装配保持正确', () => check(`
   assert.equal(activeRobot.id, 'quad');
-  assert.equal(resolveRobotId('?robot=unknown'), 'hexapod');
-  assert.equal(resolveRobotId('?robot=__proto__'), 'hexapod');
+  assert.equal(resolveRobotId('?robot=unknown'), 'quad');
+  assert.equal(resolveRobotId('?robot=__proto__'), 'quad');
   assert.equal(robotStorageKey('temporary-gait'), 'ani-robot-simulation.temporary-gait.quad.v1');
   const root = model.getObjectByName('STEP_Root');
   for (const [axis, expected] of [[[1,0,0],[0,0,-1]], [[0,1,0],[-1,0,0]], [[0,0,1],[0,1,0]]]) {
