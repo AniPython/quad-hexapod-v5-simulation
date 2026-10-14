@@ -3,6 +3,14 @@ import { activeRobot, robotProfiles, robotStorageKey, servoCount } from './robot
 export function initializeRobotSelection({ capture }) {
   const selector = document.querySelector('#robot-model');
   selector.value = activeRobot.id;
+  const purchase = document.querySelector('#robot-purchase');
+  purchase.href = activeRobot.purchaseUrl;
+  purchase.textContent = `购买${activeRobot.label}`;
+  function showSwitchError(message) {
+    const status = document.querySelector('#robot-switch-hint');
+    status.textContent = message;
+    status.hidden = false;
+  }
   document.title = `Robot Studio · ${activeRobot.label}动作编辑`;
   document.querySelector('#robot-foot-count').textContent = String(activeRobot.legAssemblies.length);
   document.querySelector('.gait-parameter-hint').textContent =
@@ -21,7 +29,7 @@ export function initializeRobotSelection({ capture }) {
       window.location.assign(url.href);
     } catch (error) {
       selector.value = activeRobot.id;
-      document.querySelector('#robot-switch-hint').textContent = `无法保留当前编辑内容，未切换型号：${error.message}`;
+      showSwitchError(`无法保留当前编辑内容，未切换型号：${error.message}`);
     }
   }
   selector.addEventListener('change', changeRobot);
@@ -33,7 +41,7 @@ export function initializeRobotSelection({ capture }) {
         // 快照只用于本次切换返回，避免后续刷新覆盖新编辑的数据。
         sessionStorage.removeItem(robotStorageKey('session'));
       } catch (error) {
-        document.querySelector('#robot-switch-hint').textContent = `当前型号已加载，编辑快照恢复失败：${error.message}`;
+        showSwitchError(`当前型号已加载，编辑快照恢复失败：${error.message}`);
       }
     },
     dispose() { selector.removeEventListener('change', changeRobot); },

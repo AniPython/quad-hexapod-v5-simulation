@@ -14,13 +14,13 @@
         <span class="panel-kicker">ROBOT STUDIO</span>
         <h1 id="servo-panel-title">动作控制</h1>
         <label class="robot-selector" for="robot-model">机器人型号
-          <select id="robot-model" aria-describedby="robot-switch-hint">
+          <select id="robot-model">
             <option value="quad">四足 · 8 舵机</option>
             <option value="hexapod">六足 · 12 舵机</option>
           </select>
         </label>
-        <p id="robot-switch-hint" class="panel-description">切换后重新加载，当前编辑内容按型号保留。</p>
-        <p class="panel-description">选择关键帧姿态、步态或正弦动作。</p>
+        <a id="robot-purchase" class="robot-purchase" href="https://www.qq.com/" target="_blank" rel="noopener noreferrer">购买四足机器人</a>
+        <p id="robot-switch-hint" class="panel-description" role="status" hidden></p>
       </header>
       <button id="reset-all" type="button">回到起点</button>
       <section class="physics-panel panel-section" aria-label="物理与调试">

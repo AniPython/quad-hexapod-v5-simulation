@@ -51,6 +51,8 @@ export const footPadCenters = Object.freeze({
 
 export const hexapod = {
   id: 'hexapod', label: '六足机器人', modelUrl: '/models/hexapod.glb',
+  // 商品上架后，将 purchaseUrl 改为六足商品链接。
+  purchaseUrl: 'https://www.baidu.com/',
   bodyNode: '身体', rootNode: 'STEP_Root', rootQuaternion: null,
   calibration: 'hexapod-crouched-90-v1',
   jointDefinitions, legAssemblies, bodyAttachments, pivotGeometry, footPadCenters,

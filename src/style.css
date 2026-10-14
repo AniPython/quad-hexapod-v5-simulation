@@ -64,6 +64,9 @@ canvas {
 .robot-selector { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12px; color: #475569; }
 .robot-selector select { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; color: #172033; font: inherit; cursor: pointer; }
 .robot-selector select:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.robot-purchase { display: flex; align-items: center; justify-content: center; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #2563eb; color: #fff; font-size: 13px; font-weight: 650; text-decoration: none; transition: background .15s; }
+.robot-purchase:hover { background: #1d4ed8; }
+.robot-purchase:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
 .panel-section { padding: 15px; border: 1px solid #e5eaf1; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgb(15 23 42 / 3%); }
 .servo-panel > .panel-section { margin-block: 0 12px; }
 .action-mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0 0 12px; padding: 4px; border: 1px solid #e3e9f1; border-radius: 11px; background: #edf1f6; }
