@@ -84,25 +84,38 @@
         </div>
       </div>
       <div id="servo-groups" class="servo-grid" aria-label="关节角度"></div>
-      <div class="timeline-track">
-        <div id="timeline-ticks" aria-hidden="true"></div>
-        <div class="timeline-line">
-          <div id="timeline-markers" aria-label="关键帧"></div>
-          <span id="keyframe-target-marker" aria-hidden="true" hidden></span>
-          <span id="timeline-cursor" aria-hidden="true"></span>
+      <div class="timeline-position"><div class="timeline-tool-group"><span id="timeline-position">播放头 0ms · 未选中关键帧</span><label for="timeline-seek-time">定位</label><input id="timeline-seek-time" type="number" min="0" step="1" value="0" aria-label="精确定位播放头，毫秒" /><span>ms</span></div><span>拖动帧调整时间 · Alt 拖动复制 · Shift 暂停吸附</span></div>
+      <div id="timeline-viewport" class="timeline-track" tabindex="0" aria-label="动作时间轴，点击定位，拖动关键帧调整时间">
+        <div id="timeline-content">
+          <div id="timeline-ticks" aria-hidden="true"></div>
+          <div class="timeline-line">
+            <div id="timeline-markers" aria-label="关键帧"></div>
+            <span id="keyframe-target-marker" aria-hidden="true" hidden></span>
+          </div>
+          <span id="timeline-cursor" aria-hidden="true"><span>0ms</span></span>
         </div>
       </div>
-      <input id="timeline-scrub" type="range" min="0" max="1500" step="any" value="0" aria-label="预览时间" disabled />
+      <input id="timeline-scrub" type="range" min="0" max="500" step="any" value="0" aria-label="预览时间" disabled />
       <div class="timeline-controls">
         <div class="keyframe-controls">
-          <label for="keyframe-time">时间</label>
+          <label for="keyframe-time">帧目标时间</label>
           <input id="keyframe-time" type="number" min="0" step="100" value="0" aria-label="关键帧时间，毫秒" disabled />
           <span>ms</span>
           <label for="keyframe-name">帧名</label>
           <input id="keyframe-name" type="text" maxlength="80" placeholder="可选" disabled />
-          <button id="update-keyframe" type="button" disabled>更新此帧</button>
-          <button id="add-keyframe" type="button" disabled>添加关键帧</button>
+          <button id="update-keyframe" type="button" disabled>应用修改</button>
+          <button id="revert-keyframe" type="button" disabled>还原修改</button>
+          <button id="add-keyframe" type="button" disabled>插入关键帧</button>
           <button id="remove-keyframe" type="button" disabled>删除此帧</button>
+          <button id="keyframe-copy" type="button" title="复制所选帧 Ctrl+C" disabled>复制帧</button>
+          <button id="keyframe-paste" type="button" title="粘贴到播放头 Ctrl+V" disabled>粘贴帧</button>
+          <button id="timeline-undo" class="timeline-history-button" type="button" title="撤销 Ctrl+Z" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7" /></svg></button>
+          <button id="timeline-redo" class="timeline-history-button" type="button" title="反撤销 Ctrl+Y / Ctrl+Shift+Z" aria-label="反撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg></button>
+          <div class="timeline-tool-group" aria-label="吸附与网格">
+            <label><input id="timeline-snap" type="checkbox" checked /> 吸附</label>
+            <label for="timeline-step">网格</label>
+            <select id="timeline-step"><option value="10">10ms</option><option value="50" selected>50ms</option><option value="100">100ms</option></select>
+          </div>
         </div>
         <div class="transport-controls">
           <button id="timeline-play" type="button" disabled>播放</button>
@@ -117,6 +130,7 @@
           </select>
         </div>
       </div>
+      <div class="timeline-draft-status"><div class="timeline-tool-group"><span id="keyframe-draft-status" role="status">尚未选择关键帧</span><select id="keyframe-drafts" aria-label="跳转到未应用草稿" disabled><option value="">跳转草稿</option></select></div><label><input id="keyframe-auto-write" type="checkbox" /> 自动写入所选帧的姿态</label></div>
       <p id="timeline-message" class="info" role="status">正在加载机器人…</p>
     </section>
     <section id="custom-gait-panel" aria-labelledby="custom-gait-title" hidden>

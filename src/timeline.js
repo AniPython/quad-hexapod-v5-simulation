@@ -84,30 +84,30 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     status = 'paused';
     emit('pause');
   }
-  function addKeyframe(at, servos = controller.getServoAngles(), frameName = '') {
+  function addKeyframe(at, servos = controller.getServoAngles(), frameName = '', { preserveTime = false } = {}) {
     const existing = keyframes.find((item) => item.time === at);
     const frame = validateKeyframes([{ ...(frameName ? { name: frameName } : existing?.name ? { name: existing.name } : {}), time: at, servos }])[0];
     // 深拷贝快照；之后拖动滑块不会改变已经记录的关键帧。
     keyframes = [...keyframes.filter((item) => item.time !== at), frame].sort((a, b) => a.time - b.time);
-    time = at;
+    if (!preserveTime) time = at;
     cycles = 0;
     status = 'paused';
     applyCurrentPose();
     emit('frames');
   }
-  function updateKeyframe(fromTime, toTime, servos = controller.getServoAngles(), frameName = '') {
+  function updateKeyframe(fromTime, toTime, servos = controller.getServoAngles(), frameName, { preserveTime = false } = {}) {
     const existing = keyframes.find((item) => item.time === fromTime);
     if (!existing) throw new Error(`找不到 ${fromTime}ms 的原关键帧`);
     if (toTime !== fromTime && keyframes.some((item) => item.time === toTime)) {
       throw new Error(`${toTime}ms 已存在关键帧，请选择其他目标时间`);
     }
     const frame = validateKeyframes([{
-      ...(frameName ? { name: frameName } : existing.name ? { name: existing.name } : {}),
+      name: frameName ?? existing.name ?? '',
       time: toTime,
       servos,
     }])[0];
     keyframes = [...keyframes.filter((item) => item.time !== fromTime), frame].sort((a, b) => a.time - b.time);
-    time = toTime;
+    if (!preserveTime) time = toTime;
     cycles = 0;
     status = 'paused';
     applyCurrentPose();
@@ -145,13 +145,20 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('frames');
   }
   function replaceKeyframes(frames) { replaceAction({ keyframes: frames }); }
-  function seek(at) {
+  function seek(at, { allowBeyondEnd = false } = {}) {
     if (typeof at !== 'number' || !Number.isFinite(at)) throw new Error('预览时间必须是有限数字');
-    time = Math.max(0, Math.min(at, duration()));
+    time = Math.max(0, allowBeyondEnd ? at : Math.min(at, duration()));
     cycles = 0;
     status = keyframes.length ? 'paused' : 'stopped';
     applyCurrentPose();
     emit('seek');
+  }
+  // 编辑器可以预览尚未写入关键帧的姿态，不改变动作数据。
+  function previewPose(servos) {
+    const validated = validateKeyframes([{ time: 0, servos }])[0].servos;
+    pause();
+    onBeforeApply();
+    onPose(controller.applyPose(validated));
   }
   function play() {
     if (keyframes.length < 2 || duration() === 0) return false;
@@ -239,5 +246,5 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     rootMotion: data.rootMotion ?? null,
     name: data.name ?? '未命名动作', description: data.description ?? '' });
   }
-  return { getState, addKeyframe, updateKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setName, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, getCurrentPose: () => ({ ...controller.getServoAngles() }), previewPose, addKeyframe, updateKeyframe, removeKeyframe, replaceKeyframes, replaceAction, setName, setDescription, seek, play, pause, stop, setLoop, setSpeed, tick, exportJSON, importJSON };
 }

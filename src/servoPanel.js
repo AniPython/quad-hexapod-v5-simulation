@@ -2,7 +2,7 @@ import { robotConfig, servoGroups } from './robotConfig.js';
 import { poses, poseOptions } from './poses.js';
 
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
-export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {}, onPoseSelected = () => {} } = {}) {
+export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {}, onPoseEditEnd = () => {}, onResetAll = () => {}, onPoseSelected = () => {} } = {}) {
   const container = document.querySelector('#servo-groups');
   const reset = document.querySelector('#reset-all');
   const status = document.querySelector('#servo-status');
@@ -114,6 +114,8 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
         const sourceAngle = Number(rows.get(name).slider.value);
         const pairedAngle = nextMode === 'sync' ? sourceAngle : 180 - sourceAngle;
         showAngle(pair, controller.setServoAngle(pair, pairedAngle));
+        onPoseEdit();
+        onPoseEditEnd();
         markPose();
         status.textContent = `${labelForServo[name]}与${labelForServo[pair]}已${nextMode === 'sync' ? '同步' : '镜像'}`;
       } catch (error) {
@@ -138,6 +140,8 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       }
       markPose();
       status.textContent = `${labelForServo[name]}已重置为 90°`;
+      onPoseEdit();
+      onPoseEditEnd();
     } catch (error) {
       fail('关节重置失败，请查看控制台。');
       console.error(error);
@@ -184,8 +188,9 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     const name = event.target.dataset.servo;
     if (!rows.has(name) || !controller || !editable) return;
     try {
+      const requestedAngle = Math.round(Number(event.target.value));
       onBeforeEdit();
-      const angle = controller.setServoAngle(name, Math.round(Number(event.target.value)));
+      const angle = controller.setServoAngle(name, requestedAngle);
       showAngle(name, angle);
       const pair = pairedServo(name);
       const mode = linkModes.get(name);
@@ -195,6 +200,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
       }
       markPose();
       status.textContent = `自定义姿态 · ${name}：${rows.get(name).output.value}`;
+      onPoseEdit();
     } catch (error) {
       fail('关节控制失败，请查看控制台。');
       console.error(error);
@@ -216,6 +222,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     }
   }
   container.addEventListener('input', onInput);
+  container.addEventListener('change', onPoseEditEnd);
   container.addEventListener('click', onLinkClick);
   container.addEventListener('click', onResetOne);
   reset.addEventListener('click', onReset);
@@ -256,6 +263,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onResetAll = () => {
     },
     dispose() {
       container.removeEventListener('input', onInput);
+      container.removeEventListener('change', onPoseEditEnd);
       container.removeEventListener('click', onLinkClick);
       container.removeEventListener('click', onResetOne);
       reset.removeEventListener('click', onReset);

@@ -64,7 +64,9 @@ const gaitPanel = createGaitPanel({
   },
 });
 servoPanel = createServoPanel({
-  onBeforeEdit: pausePlayers,
+  onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
+  onPoseEdit: () => timelinePanel.poseEdited(),
+  onPoseEditEnd: () => timelinePanel.endPoseEdit(),
   onResetAll: resetSceneToOrigin,
   onPoseSelected: (angles, id, label) => {
     if (!timeline) return;
@@ -290,7 +292,7 @@ loader.load(
           onPose: (angles) => servoPanel.syncAngles(angles),
           // 身体位移由接触力求解；旧 JSON 的 rootMotion 仅保留，不再强制移动模型。
           onChange: (state, reason) => {
-            timelinePanel.render(state);
+            timelinePanel.render(state, reason);
             if (reason !== 'tick') timelinePanel.refreshSample();
             gaitPanel.render(state);
           },
@@ -359,7 +361,7 @@ loader.load(
   },
 );
 
-// 窗口尺寸变化时，同步更新相机投影和渲染画布。
+// 面板随内容增高或窗口变化时，同步更新相机投影和渲染画布。
 function resize() {
   camera.aspect = viewport.clientWidth / viewport.clientHeight;
   camera.updateProjectionMatrix();
@@ -367,6 +369,8 @@ function resize() {
   renderer.setSize(viewport.clientWidth, viewport.clientHeight);
 }
 window.addEventListener('resize', resize);
+const viewportResizeObserver = new ResizeObserver(resize);
+viewportResizeObserver.observe(viewport);
 
 // 每帧更新控制器，以便阻尼持续生效。
 let previousTime = null;
@@ -419,6 +423,7 @@ if (import.meta.hot) {
     oscillator = null;
     servoPanel.dispose();
     window.removeEventListener('resize', resize);
+    viewportResizeObserver.disconnect();
     renderer.setAnimationLoop(null);
     controls.dispose();
     grid.dispose();

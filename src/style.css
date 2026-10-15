@@ -139,27 +139,55 @@ canvas {
 .timeline-toolbar h2 { margin: 0; font-size: 16px; color: #273444; }
 #timeline-panel button, #timeline-panel select, #custom-gait-panel button, #custom-gait-panel select, #keyframe-time { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 5px; padding: 6px 8px; font: inherit; }
 #timeline-panel button, #custom-gait-panel button { cursor: pointer; }
+#timeline-panel .timeline-history-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 5px; }
+.timeline-history-button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #timeline-panel button:hover:not(:disabled), #custom-gait-panel button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
 #timeline-panel button:disabled, #timeline-panel select:disabled, #custom-gait-panel button:disabled, #custom-gait-panel select:disabled { opacity: 0.45; cursor: default; }
 #timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible, #custom-gait-panel :focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
-.timeline-track { margin: 14px 10px 6px; }
-#timeline-ticks { position: relative; height: 14px; color: #7b8794; }
+.timeline-tool-group { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.timeline-tool-group label, .timeline-draft-status label { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.timeline-position, .timeline-draft-status { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: #64748b; line-height: 1.6; }
+.timeline-position { margin: 2px 0 6px; }
+#timeline-position { color: #334155; font-variant-numeric: tabular-nums; }
+.timeline-track { position: relative; margin: 0 0 8px; overflow-x: auto; overflow-y: hidden; border: 1px solid #dce4ef; border-radius: 8px; background: #fff; touch-action: none; scrollbar-width: thin; }
+#timeline-viewport:focus { outline: none; }
+#timeline-viewport:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+#timeline-content { position: relative; height: 128px; min-width: 100%; user-select: none; }
+#timeline-ticks { position: relative; height: 50px; color: #7b8794; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; }
 #timeline-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
-#timeline-ticks span:first-child { transform: none; }
-#timeline-ticks span:last-child { transform: translateX(-100%); }
-.timeline-line { position: relative; height: 22px; margin-top: 4px; }
-.timeline-line::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #cbd5e1; }
-#timeline-panel .keyframe-marker { position: absolute; top: 4px; width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #64748b; border: 2px solid white; transform: translateX(-50%); z-index: 1; }
-#timeline-panel .keyframe-marker[aria-pressed="true"] { background: #2563eb; box-shadow: 0 0 0 2px #bfdbfe; }
-#keyframe-target-marker { position: absolute; z-index: 3; top: 3px; width: 16px; height: 16px; box-sizing: border-box; border: 2px dashed #f97316; border-radius: 50%; background: #fff7ed; transform: translateX(-50%); pointer-events: none; }
+#timeline-ticks span { top: 30px; }
+.timeline-line { position: relative; height: 77px; background-image: linear-gradient(to right, #eef2f7 1px, transparent 1px); background-size: var(--timeline-grid) 100%; background-position-x: 16px; }
+.timeline-line::before { content: ''; position: absolute; left: 16px; right: 16px; top: 37px; height: 2px; background: #cbd5e1; }
+#timeline-markers { position: absolute; inset: 0; }
+/* 关键帧的整个命中区域高于播放头竖线，重叠时优先拖动关键帧。 */
+#timeline-panel .keyframe-marker { position: absolute; top: 18px; width: 30px; height: 40px; padding: 0; border-radius: 6px; background: transparent; border: 0; transform: translateX(-50%); z-index: 5; cursor: grab; touch-action: none; }
+#timeline-panel .keyframe-marker::before { content: ''; position: absolute; left: 8px; top: 13px; width: 12px; height: 12px; border-radius: 2px; background: #94a3b8; border: 1px solid #64748b; transform: rotate(45deg); }
+#timeline-panel .keyframe-marker:hover:not(:disabled) { border: 0; background: #eff6ff; }
+#timeline-panel .keyframe-marker[aria-pressed="true"] { background: #dbeafe; box-shadow: inset 0 0 0 1px #93c5fd; }
+#timeline-panel .keyframe-marker[aria-pressed="true"]::before { background: #2563eb; border-color: #1d4ed8; }
+#timeline-panel .keyframe-marker.has-draft::before { outline: 2px solid #f59e0b; outline-offset: 2px; }
+#timeline-panel .is-dragging, #timeline-panel .is-dragging .keyframe-marker, #timeline-panel .is-dragging #timeline-cursor { cursor: grabbing; }
+#keyframe-target-marker { position: absolute; z-index: 3; top: 30px; width: 16px; height: 16px; box-sizing: border-box; border: 2px dashed #f97316; border-radius: 2px; background: #fff7ed; transform: translateX(-50%) rotate(45deg); pointer-events: none; }
+#keyframe-target-marker.is-conflict { border-color: #dc2626; background: #fee2e2; }
 #keyframe-target-marker[hidden] { display: none; }
-#timeline-cursor { position: absolute; top: 0; height: 22px; width: 2px; background: #2563eb; pointer-events: none; }
+#timeline-cursor { --playhead-color: #3b82f6; position: absolute; z-index: 4; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: linear-gradient(to bottom, transparent 49px, var(--playhead-color) 49px); cursor: grab; touch-action: none; }
+#timeline-cursor::before { content: ''; position: absolute; top: 0; left: -9px; width: 20px; height: 51px; }
+#timeline-cursor::after { content: ''; position: absolute; top: 44px; left: -4px; width: 10px; height: 11px; border-radius: 2px; background: var(--playhead-color); clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); }
+#timeline-cursor span { position: absolute; top: 4px; left: 1px; transform: translateX(-50%); box-sizing: border-box; padding: 3px 8px; border: 1px solid #bfdbfe; border-radius: 7px; color: #2457a6; background: #eff6ff; box-shadow: 0 1px 3px rgb(30 64 175 / 8%); white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; letter-spacing: .02em; transition: background .15s, border-color .15s, box-shadow .15s; }
+#timeline-cursor.is-at-start span { left: 0; transform: none; }
+#timeline-cursor.is-at-end span { left: auto; right: 0; transform: none; }
+#timeline-cursor:hover, .is-dragging #timeline-cursor { --playhead-color: #2563eb; }
+#timeline-cursor:hover span, .is-dragging #timeline-cursor span { border-color: #93c5fd; background: #dbeafe; box-shadow: 0 2px 6px rgb(37 99 235 / 14%); }
 #timeline-scrub, #gait-timeline-scrub { display: block; width: 100%; margin: 0 0 10px; accent-color: #2563eb; }
 .timeline-controls { justify-content: flex-start; row-gap: 10px; }
 .keyframe-controls { margin-right: auto; }
 .transport-controls { margin-left: auto; }
 .transport-controls label { display: inline-flex; align-items: center; gap: 2px; }
 #keyframe-time { width: 70px; }
+#timeline-seek-time { box-sizing: border-box; width: 84px; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 5px; color: #334155; font: inherit; }
+.timeline-draft-status { margin-top: 9px; }
+#keyframe-draft-status.is-dirty { color: #b45309; }
+#timeline-panel #update-keyframe:not(:disabled) { background: #2563eb; border-color: #2563eb; color: white; }
 #keyframe-time, #keyframe-name { background: #fff; }
 #keyframe-name { box-sizing: border-box; width: 110px; min-height: 30px; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 8px; color: #334155; font: inherit; transition: border-color .15s, box-shadow .15s; }
 #keyframe-name:hover:not(:disabled) { border-color: #94a3b8; }
@@ -261,7 +289,7 @@ canvas {
 .edit-mode-switch input:checked::before { transform: scale(1); }
 .edit-mode-switch input:disabled { opacity: 1; }
 #custom-gait-panel .edit-mode-switch label { cursor: default; }
-#timeline-panel .timeline-track { margin-top: 10px; }
+#timeline-panel { height: auto; max-height: calc(100dvh - 180px); }
 #timeline-panel .timeline-controls, #custom-gait-panel .timeline-controls { padding-top: 6px; border-top: 1px solid #e7ebf0; }
 #custom-gait-panel[hidden] { display: none; }
 .gait-parameter-hint { margin: 0 0 7px; color: #64748b; line-height: 1.45; }
