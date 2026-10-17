@@ -23,7 +23,7 @@ function setup() {
   return { timeline, editor, editPose, changes, current: () => current };
 }
 
-test('切换帧、预览和重新载入编辑状态均保留独立草稿，动作数据不受影响', () => {
+test('姿态调整只在当前帧生效，切换时读取已保存姿态，不保留跨帧缓存', () => {
   const { timeline, editor, editPose, current } = setup();
   const original = timeline.exportJSON();
   editPose(75);
@@ -34,23 +34,24 @@ test('切换帧、预览和重新载入编辑状态均保留独立草稿，动�
   editor.navigate(250);
   assert.deepEqual(current(), pose(90));
   editor.navigate(0);
-  assert.deepEqual(current(), pose(75));
-  assert.equal(editor.getState().draft.name, '抬腿');
-  assert.equal(editor.getState().pending.length, 2);
+  assert.deepEqual(current(), pose(60));
+  assert.equal(editor.getState().draft.name, '起点');
+  assert.equal(editor.getState().dirty, false);
   assert.equal(timeline.exportJSON(), original);
+  editPose(80);
   const saved = editor.capture();
   const restored = createMotionEditor(timeline);
   restored.restore(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual(current(), pose(80));
   restored.navigate(500);
-  assert.deepEqual(current(), pose(135));
-  assert.equal(restored.getState().pending.length, 2);
+  assert.deepEqual(current(), pose(120));
 });
 
-test('整次姿态拖动只撤销一步，撤销和重做同时恢复预览姿态及草稿', () => {
+test('整次姿态拖动只撤销一步，撤销和反撤销同时恢复当前编辑姿态', () => {
   const { editor, editPose, current } = setup();
   editPose(70, false);
   editPose(80, false);
-  // 持久化草稿不应结束拖动手势。
+  // 捕获当前编辑状态不应结束拖动手势。
   editor.capture();
   editPose(95);
   editor.undo();
@@ -62,7 +63,7 @@ test('整次姿态拖动只撤销一步，撤销和重做同时恢复预览姿�
   assert.equal(editor.getState().dirty, true);
 });
 
-test('应用可以移动时间及清空帧名，时间冲突整体拒绝且保留草稿', () => {
+test('应用可以移动时间及清空帧名，时间冲突整体拒绝且保留当前修改', () => {
   const { timeline, editor, editPose } = setup();
   editPose(80);
   editor.setDraft('time', 500);
@@ -77,7 +78,7 @@ test('应用可以移动时间及清空帧名，时间冲突整体拒绝且保�
   assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [200, 500]);
   assert.equal(timeline.getState().keyframes[0].name, '');
   assert.deepEqual(timeline.getState().keyframes[0].servos, pose(80));
-  assert.equal(editor.getState().pending.length, 0);
+  assert.equal(editor.getState().dirty, false);
   editor.undo();
   assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [0, 500]);
   assert.equal(editor.getState().dirty, true);
@@ -97,7 +98,7 @@ test('在播放头时间插入支持末帧以外；冲突不自动偏移或覆�
   assert.equal(timeline.getState().time, 900);
   editPose(100);
   editor.insert(900);
-  assert.equal(editor.getState().pending.length, 0);
+  assert.equal(editor.getState().dirty, false);
   assert.deepEqual(timeline.getState().keyframes.at(-1).servos, pose(100));
   assert.throws(() => editor.insert(Number.MAX_SAFE_INTEGER + 1));
 });
@@ -112,6 +113,8 @@ test('复制帧及拖动复制使用独立快照，粘贴冲突不会损伤原�
   const before = timeline.exportJSON();
   assert.throws(() => editor.paste(), /已有关键帧/);
   assert.equal(timeline.exportJSON(), before);
+  editor.navigate(0);
+  editPose(80);
   editor.move(0, 350, true);
   assert.deepEqual(timeline.getState().keyframes.find(frame => frame.time === 350).servos, pose(80));
   assert.deepEqual(timeline.getState().keyframes[0].servos, pose(60));
@@ -132,20 +135,22 @@ test('拖动帧只调整时间，未应用姿态随帧保留，并能整体撤�
   assert.deepEqual(current(), pose(85));
   editor.redo();
   assert.equal(editor.getState().draft.sourceTime, 200);
-  assert.equal(editor.getState().pending.length, 1);
+  assert.equal(editor.getState().dirty, true);
 });
 
-test('自动写入姿态保留手势撤销粒度，元数据与身体运动也可正确恢复', () => {
+test('姿态始终手动应用，旧状态中的自动写入设置不会恢复，元数据可撤销', () => {
   const { timeline, editor, editPose } = setup();
-  editor.setAutoWrite(true);
+  editor.restore({ ...editor.capture(), autoWrite: true });
   editPose(75, false);
   editPose(90);
-  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(90));
-  assert.equal(editor.getState().dirty, false);
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(60));
+  assert.equal(editor.getState().dirty, true);
   editor.undo();
   assert.deepEqual(timeline.getState().keyframes[0].servos, pose(60));
   assert.equal(editor.getState().canUndo, false);
   editor.redo();
+  editor.apply();
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(90));
   editor.setMetadata('name', '新动作');
   editor.endGesture();
   editor.undo();
@@ -153,7 +158,7 @@ test('自动写入姿态保留手势撤销粒度，元数据与身体运动也�
   assert.deepEqual(timeline.getState().rootMotion, { distancePerCycle: 0.1, turnPerCycle: 0 });
 });
 
-test('播放头与选择独立；重新编辑时回到所选帧且保留此前草稿', () => {
+test('播放头与选择独立；重新编辑时回到所选帧，当前修改可以还原', () => {
   const { timeline, editor, editPose } = setup();
   editPose(80);
   timeline.play();
@@ -164,7 +169,7 @@ test('播放头与选择独立；重新编辑时回到所选帧且保留此前�
   assert.equal(timeline.getState().time, 0);
   assert.equal(timeline.getState().status, 'paused');
   editor.revert();
-  assert.equal(editor.getState().pending.length, 0);
+  assert.equal(editor.getState().dirty, false);
   editor.undo();
   assert.equal(editor.getState().dirty, true);
 });
@@ -177,12 +182,12 @@ test('吸附按像素容差对齐帧及播放头，也支持网格与临时关�
   assert.equal(snapTimelineTime(-50), 0);
 });
 
-test('删除帧可恢复其原姿态和未应用草稿，新修改会使旧重做失效', () => {
+test('删除帧可恢复其原姿态和当前修改，新修改会使旧反撤销失效', () => {
   const { timeline, editor, editPose, current } = setup();
   editPose(85);
   editor.remove();
   assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [500]);
-  assert.equal(editor.getState().pending.length, 0);
+  assert.equal(editor.getState().dirty, false);
   editor.undo();
   assert.equal(editor.getState().draft.sourceTime, 0);
   assert.deepEqual(current(), pose(85));
@@ -191,28 +196,30 @@ test('删除帧可恢复其原姿态和未应用草稿，新修改会使旧重�
   assert.equal(editor.getState().canRedo, false);
 });
 
-test('新姿态草稿和移入同一时刻的帧草稿可以分别返回和还原', () => {
+test('切换位置后不恢复旧的未应用姿态，旧缓存状态也不会恢复', () => {
   const { editor, editPose, current } = setup();
   editor.navigate(250);
   editPose(100);
   editor.navigate(0);
   editPose(80);
   editor.move(0, 250);
-  assert.equal(editor.getState().pending.length, 2);
   assert.deepEqual(current(), pose(80));
   editor.navigate(250, false);
   assert.equal(editor.getState().draft.sourceTime, null);
-  assert.deepEqual(current(), pose(100));
+  assert.deepEqual(current(), pose(60));
   editor.revert();
-  assert.equal(editor.getState().pending.length, 1);
+  assert.equal(editor.getState().dirty, false);
   editor.navigate(250);
-  assert.deepEqual(current(), pose(80));
+  assert.deepEqual(current(), pose(60));
+  editor.restore({ ...editor.capture(), parked: [['frame:250', { servos: pose(100) }]] });
+  editor.navigate(250);
+  assert.deepEqual(current(), pose(60));
 });
 
 test('拖动移动和复制关键帧保留播放头，全程不发出跳转时间，撤销亦保留', () => {
   const { timeline, editor, editPose, changes } = setup();
   editPose(80);
-  editor.navigate(250);
+  timeline.seek(250);
   changes.length = 0;
   editor.move(0, 200, false, { preservePlayhead: true });
   assert.equal(timeline.getState().time, 250);

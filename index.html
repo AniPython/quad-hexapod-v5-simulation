@@ -79,7 +79,7 @@
           <button id="new-motion" type="button" disabled>新建动作</button>
           <button id="load-motion" type="button" disabled>载入动作</button>
           <button id="save-motion" type="button" disabled>保存动作</button>
-          <button id="motion-sample-open" type="button" disabled>查看JSON</button>
+          <button id="motion-sample-open" type="button" disabled>查看PY</button>
           <input id="motion-file" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
@@ -130,7 +130,6 @@
           </select>
         </div>
       </div>
-      <div class="timeline-draft-status"><div class="timeline-tool-group"><span id="keyframe-draft-status" role="status">尚未选择关键帧</span><select id="keyframe-drafts" aria-label="跳转到未应用草稿" disabled><option value="">跳转草稿</option></select></div><label><input id="keyframe-auto-write" type="checkbox" /> 自动写入所选帧的姿态</label></div>
       <p id="timeline-message" class="info" role="status">正在加载机器人…</p>
     </section>
     <section id="custom-gait-panel" aria-labelledby="custom-gait-title" hidden>
@@ -151,7 +150,7 @@
           <button id="gait-new-motion" type="button" disabled>新建动作</button>
           <button id="gait-load-motion" type="button" disabled>载入动作</button>
           <button id="gait-save-motion" type="button" disabled>保存动作</button>
-          <button id="gait-motion-sample-open" type="button" disabled>查看JSON</button>
+          <button id="gait-motion-sample-open" type="button" disabled>查看PY</button>
           <input id="gait-motion-file" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
@@ -237,20 +236,20 @@
         </div>
       </div>
     </section>
-    <section id="gait-json-panel" class="motion-sample-panel" role="dialog" aria-labelledby="gait-json-title" aria-modal="false" tabindex="-1" hidden>
-      <header id="gait-json-drag-handle" class="motion-sample-header">
-        <div><h2 id="gait-json-title">步态动作 JSON</h2><span>只读 · 可复制</span></div>
-        <button id="gait-json-close" class="motion-sample-close" type="button" aria-label="关闭步态动作 JSON" title="关闭">
+    <section id="gait-python-panel" class="motion-sample-panel" role="dialog" aria-labelledby="gait-python-title" aria-modal="false" tabindex="-1" hidden>
+      <header id="gait-python-drag-handle" class="motion-sample-header">
+        <div><h2 id="gait-python-title">步态动作 Python 代码</h2><span>Python · 只读 · 可复制或下载 .py</span></div>
+        <button id="gait-python-close" class="motion-sample-close" type="button" aria-label="关闭步态动作 Python 代码" title="关闭">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </header>
       <div class="motion-sample-content">
         <div class="motion-sample-copy-actions">
-          <button id="gait-json-copy" class="motion-sample-copy" type="button">复制 JSON</button>
-          <button id="gait-json-copy-python" class="motion-sample-copy" type="button">复制 py 字典</button>
+          <button id="gait-python-copy" class="motion-sample-copy" type="button">复制PY</button>
+          <button id="gait-python-download" class="motion-sample-copy" type="button">下载PY</button>
         </div>
-        <pre><code id="gait-json-code" class="json-code"></code></pre>
-        <p id="gait-json-status" class="motion-sample-status" role="status" aria-live="polite"></p>
+        <pre><code id="gait-python-code" class="python-code language-python"></code></pre>
+        <p id="gait-python-status" class="motion-sample-status" role="status" aria-live="polite"></p>
       </div>
     </section>
     <dialog id="copy-gait-confirm" class="load-motion-confirm" aria-labelledby="copy-gait-confirm-title" aria-describedby="copy-gait-confirm-description">
@@ -271,17 +270,17 @@
     </dialog>
     <section id="motion-sample-panel" class="motion-sample-panel" role="dialog" aria-labelledby="motion-sample-title" aria-modal="false" tabindex="-1" hidden>
       <header id="motion-sample-drag-handle" class="motion-sample-header">
-        <div><h2 id="motion-sample-title">动作 JSON 样例</h2><span>只读 · 可复制</span></div>
-        <button id="motion-sample-close" class="motion-sample-close" type="button" aria-label="关闭动作样例" title="关闭">
+        <div><h2 id="motion-sample-title">关键帧动作 Python 代码</h2><span>Python · 只读 · 可复制或下载 .py</span></div>
+        <button id="motion-sample-close" class="motion-sample-close" type="button" aria-label="关闭关键帧动作 Python 代码" title="关闭">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </header>
       <div class="motion-sample-content">
         <div class="motion-sample-copy-actions">
-          <button id="motion-sample-copy" class="motion-sample-copy" type="button">复制 JSON</button>
-          <button id="motion-sample-copy-python" class="motion-sample-copy" type="button">复制 py 字典</button>
+          <button id="motion-sample-copy" class="motion-sample-copy" type="button">复制PY</button>
+          <button id="motion-sample-download" class="motion-sample-copy" type="button">下载PY</button>
         </div>
-        <pre><code id="motion-sample-code" class="json-code"></code></pre>
+        <pre><code id="motion-sample-code" class="python-code language-python"></code></pre>
         <p id="motion-sample-status" class="motion-sample-status" role="status" aria-live="polite"></p>
       </div>
     </section>

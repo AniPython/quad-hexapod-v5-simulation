@@ -2,7 +2,7 @@ import { activeRobot, servoCount, robotStorageKey } from './robotProfile.js';
 import { validateOscillatorParameters } from './oscillator.js';
 import { oscillatorGaits, oscillatorServoOrder } from './oscillatorGaits.js';
 import { gaitOptions } from './gaits.js';
-import { highlightJSON } from './jsonHighlight.js';
+import { toPythonCode, highlightPython, downloadPython } from './pythonCode.js';
 
 const fields = ['period', 'amplitude', 'offset', 'phase'];
 const fieldLabels = { period: '周期', amplitude: '振幅', offset: '偏移', phase: '相位' };
@@ -79,13 +79,13 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
   const arrayCancel = document.querySelector('#gait-array-cancel');
   const arrayClose = document.querySelector('#gait-array-close');
   const arrayHandle = document.querySelector('#gait-array-drag-handle');
-  const samplePanel = document.querySelector('#gait-json-panel');
-  const sampleCode = document.querySelector('#gait-json-code');
-  const sampleStatus = document.querySelector('#gait-json-status');
-  const sampleCopy = document.querySelector('#gait-json-copy');
-  const sampleCopyPython = document.querySelector('#gait-json-copy-python');
-  const sampleClose = document.querySelector('#gait-json-close');
-  const sampleHandle = document.querySelector('#gait-json-drag-handle');
+  const samplePanel = document.querySelector('#gait-python-panel');
+  const sampleCode = document.querySelector('#gait-python-code');
+  const sampleStatus = document.querySelector('#gait-python-status');
+  const sampleCopy = document.querySelector('#gait-python-copy');
+  const sampleDownload = document.querySelector('#gait-python-download');
+  const sampleClose = document.querySelector('#gait-python-close');
+  const sampleHandle = document.querySelector('#gait-python-drag-handle');
   const temporaryGaitButton = document.querySelector('#temporary-gait');
   const copyToTemporaryGait = document.querySelector('#copy-to-temporary-gait');
   const copyConfirm = document.querySelector('#copy-gait-confirm');
@@ -194,7 +194,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     const json = oscillator.exportJSON();
     if (json === sampleJSON) return;
     sampleJSON = json;
-    sampleCode.innerHTML = highlightJSON(json);
+    sampleCode.innerHTML = highlightPython(toPythonCode(json));
   }
   function render(state = oscillator?.getState(), reason = '') {
     if (!oscillator || !state) return;
@@ -418,10 +418,10 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     samplePanel.focus({ preventScroll: true });
   }));
   listen(sampleClose, 'click', () => { samplePanel.hidden = true; });
-  async function copySample(asPython = false) {
-    const json = sampleCode.textContent;
-    const text = asPython ? `data = ${json}` : json;
-    const successMessage = asPython ? '已复制 py 字典' : '已复制JSON内容';
+  async function copySample() {
+    refreshSample();
+    const text = sampleCode.textContent;
+    const successMessage = '已复制PY代码。';
     try {
       await navigator.clipboard.writeText(text);
       sampleStatus.textContent = successMessage;
@@ -438,7 +438,11 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     }
   }
   listen(sampleCopy, 'click', () => copySample());
-  listen(sampleCopyPython, 'click', () => copySample(true));
+  listen(sampleDownload, 'click', () => action(() => {
+    refreshSample();
+    downloadPython(sampleCode.textContent, `${activeRobot.id}-gait.py`);
+    sampleStatus.textContent = '已下载PY文件。';
+  }));
   function makeDraggable(floatingPanel, handle) {
     listen(handle, 'pointerdown', (event) => {
       if (event.target.closest('button') || event.button !== 0) return;

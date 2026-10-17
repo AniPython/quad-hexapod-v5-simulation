@@ -1,12 +1,11 @@
 import { activeRobot, robotStorageKey } from './robotProfile.js';
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
-import { highlightJSON } from './jsonHighlight.js';
+import { toPythonCode, highlightPython, downloadPython } from './pythonCode.js';
 import { robotConfig } from './robotConfig.js';
 import { createMotionEditor, snapTimelineTime } from './motionEditor.js';
 
 export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryActionActivate = () => {} } = {}) {
   const temporaryActionStorageKey = robotStorageKey('temporary-action');
-  const editorStorageKey = robotStorageKey('temporary-action-editor');
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
   const draftName = panel.querySelector('#keyframe-name');
@@ -29,10 +28,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const snap = panel.querySelector('#timeline-snap');
   const step = panel.querySelector('#timeline-step');
   const position = panel.querySelector('#timeline-position');
-  const draftStatus = panel.querySelector('#keyframe-draft-status');
-  const draftList = panel.querySelector('#keyframe-drafts');
   const seekTime = panel.querySelector('#timeline-seek-time');
-  const autoWrite = panel.querySelector('#keyframe-auto-write');
   const undo = panel.querySelector('#timeline-undo');
   const redo = panel.querySelector('#timeline-redo');
   const copy = panel.querySelector('#keyframe-copy');
@@ -53,7 +49,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const sampleCode = document.querySelector('#motion-sample-code');
   const sampleStatus = document.querySelector('#motion-sample-status');
   const sampleCopy = document.querySelector('#motion-sample-copy');
-  const sampleCopyPython = document.querySelector('#motion-sample-copy-python');
+  const sampleDownload = document.querySelector('#motion-sample-download');
   const sampleClose = document.querySelector('#motion-sample-close');
   const descriptionInput = document.querySelector('#motion-description');
   const nameInput = document.querySelector('#motion-name');
@@ -64,7 +60,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   let timeline = null;
   let markerSignature = '';
   let tickSignature = '';
-  let draftSignature = '';
   let disposed = false;
   let sampleJSON = '';
   let editable = false;
@@ -75,7 +70,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   let pixelsPerMs = 1;
   let drag = null;
   let suppressMarkerClick = false;
-  let lastPersistedEditor = '';
   let confirmAction = null;
 
   function showMessage(text, type = 'info') {
@@ -102,14 +96,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   function persistTemporaryAction() {
     try { localStorage.setItem(temporaryActionStorageKey, temporaryActionJSON); }
     catch { showMessage('浏览器本地存储不可用，临时动作暂时只保存在当前页面。', 'warning'); }
-  }
-  function persistEditor() {
-    if (!editor || !activeTemporaryAction) return;
-    const value = JSON.stringify({ action: temporaryActionJSON, editor: editor.capture() });
-    if (value === lastPersistedEditor) return;
-    lastPersistedEditor = value;
-    try { localStorage.setItem(editorStorageKey, value); }
-    catch { showMessage('草稿无法写入浏览器，当前页面内仍可继续编辑。', 'warning'); }
   }
 
   function clearTemporaryAction() {
@@ -147,10 +133,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       editor?.reset();
       timeline.importJSON(temporaryActionJSON);
       editor?.reset();
-      try {
-        const saved = JSON.parse(localStorage.getItem(editorStorageKey) ?? 'null');
-        if (saved?.action === temporaryActionJSON) editor?.restore(saved.editor);
-      } catch { /* 旧草稿失效不影响动作载入。 */ }
       saveTemporaryAction();
       syncMetadataFromTimeline();
       render();
@@ -164,7 +146,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
 
   function deactivateTemporaryAction() {
     editor?.endGesture();
-    persistEditor();
     setEditMode(false);
     activeTemporaryAction = false;
     editor?.reset();
@@ -183,7 +164,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         if (!restoreTemporaryAction()) saveTemporaryAction();
       } else saveTemporaryAction();
     }
-    if (!nextEditable && editable) { editor?.endGesture(); saveTemporaryAction(); persistEditor(); }
+    if (!nextEditable && editable) { editor?.endGesture(); saveTemporaryAction(); }
     editable = Boolean(nextEditable);
     editModeRadios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
     nameInput.disabled = !editable;
@@ -201,7 +182,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const json = timeline.exportJSON();
     if (json === sampleJSON) return;
     sampleJSON = json;
-    sampleCode.innerHTML = highlightJSON(json);
+    sampleCode.innerHTML = highlightPython(toPythonCode(json));
   }
 
   function render(state = timeline?.getState(), reason) {
@@ -241,7 +222,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       const frameTime = Number(button.dataset.time);
       button.style.left = `${16 + frameTime * pixelsPerMs}px`;
       button.setAttribute('aria-pressed', String(frameTime === selectedTime));
-      button.classList.toggle('has-draft', Boolean(edit?.pending.some(value => value.sourceTime === frameTime)));
       button.disabled = Boolean(drag && drag.sourceTime !== frameTime);
     });
     const gridMs = Number(step.value);
@@ -304,24 +284,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     redo.disabled = !editable || !edit?.canRedo;
     copy.disabled = !sourceExists;
     paste.disabled = !editable || !edit?.hasClipboard;
-    autoWrite.disabled = !editable;
-    autoWrite.checked = Boolean(edit?.autoWrite);
     draftTime.disabled = !editable || !sourceExists;
-    const nextDraftSignature = JSON.stringify(edit?.pending.map(value => [value.sourceTime, value.anchorTime, value.name]));
-    if (nextDraftSignature !== draftSignature) {
-      draftList.replaceChildren(new Option('跳转草稿', ''));
-      for (const value of edit?.pending ?? []) {
-        draftList.appendChild(new Option(`${value.sourceTime === null ? '新姿态' : '帧'} ${value.anchorTime}ms${value.name ? ` · ${value.name}` : ''}`, `${value.sourceTime === null ? 'new' : 'frame'}:${value.anchorTime}`));
-      }
-      draftSignature = nextDraftSignature;
-    }
-    draftList.disabled = !edit?.pending.length;
-    draftStatus.classList.toggle('is-dirty', Boolean(edit?.dirty));
-    draftStatus.textContent = `${sourceExists ? `编辑 ${selectedTime}ms 帧` : '新姿态草稿'} · ${edit?.dirty ? '有未应用修改' : '无待应用修改'}${edit?.pending.length ? ` · 共 ${edit.pending.length} 份草稿已保留` : ''}${edit?.autoWrite && sourceExists ? ` · 姿态自动写入 ${selectedTime}ms` : ''}${targetConflict ? ' · 目标时间已被占用' : ''}`;
-    if (reason !== 'tick' && !drag && !disposed) {
-      // capture 不结束输入手势，避免每次 render 拆散滑块的撤销记录。
-      persistEditor();
-    }
   }
   function action(fn) {
     if (!timeline) return;
@@ -350,13 +313,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(seekTime, 'change', () => action(() => {
     if (!seekTime.value.trim() || !Number.isSafeInteger(Number(seekTime.value)) || Number(seekTime.value) < 0) throw new Error('定位时间必须是非负整数毫秒');
     editor.navigate(Number(seekTime.value));
-    revealTime(timeline.getState().time);
-  }));
-  listen(draftList, 'change', () => action(() => {
-    if (draftList.value === '') return;
-    const [kind, time] = draftList.value.split(':');
-    editor.navigate(Number(time), kind === 'frame');
-    draftList.value = '';
     revealTime(timeline.getState().time);
   }));
   listen(viewport, 'scroll', () => render());
@@ -462,11 +418,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     editor.apply();
     showMessage(`已应用 ${timeline.getState().time}ms 的关键帧修改。`);
   }));
-  listen(revert, 'click', () => action(() => { editor.revert(); showMessage('已还原当前草稿，可撤销。'); }));
-  listen(autoWrite, 'change', () => action(() => {
-    editor.setAutoWrite(autoWrite.checked);
-    showMessage(autoWrite.checked ? '下次调整将把当前完整姿态写入所选帧；时间和帧名仍需手动应用。' : '已切换为手动应用姿态修改。');
-  }));
+  listen(revert, 'click', () => action(() => { editor.revert(); showMessage('已还原当前修改，可撤销。'); }));
   listen(undo, 'click', () => action(() => editor.undo()));
   listen(redo, 'click', () => action(() => editor.redo()));
   listen(copy, 'click', () => action(() => { editor.copy(); showMessage('已复制所选帧姿态，可在播放头处粘贴。'); }));
@@ -483,7 +435,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (!button) return;
     editor.navigate(Number(button.dataset.time));
     showMessage(editable
-      ? '已选中此帧。调整后可应用修改，切换帧会保留未应用草稿。'
+      ? '已选中此帧。调整姿态后点击“应用修改”写入关键帧。'
       : '只读预览此帧；切换到“编辑”后可修改姿态并更新关键帧。');
   }));
   listen(scrub, 'input', () => action(() => {
@@ -492,7 +444,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   }));
   listen(play, 'click', () => action(() => {
     editor.endGesture();
-    if (timeline.play()) showMessage('正在播放已应用的关键帧；未应用草稿已保留。');
+    if (timeline.play()) showMessage('正在播放已应用的关键帧。');
   }));
   listen(pause, 'click', () => action(() => timeline.pause()));
   listen(stop, 'click', () => action(() => {
@@ -504,10 +456,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(speed, 'change', () => action(() => timeline.setSpeed(Number(speed.value))));
   listen(save, 'click', () => action(() => {
     editor.endGesture();
-    if (editor.getState().pending.length) {
-      showMessage('仍有未应用草稿，请从“跳转草稿”逐个应用、插入或还原后再导出。', 'warning');
-      return;
-    }
     if (editable && activeTemporaryAction) saveTemporaryAction();
     const json = activeTemporaryAction && temporaryActionJSON ? temporaryActionJSON : timeline.exportJSON();
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -524,7 +472,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     confirmAction = action;
     const label = { new: '新建', load: '载入', copy: '复制' }[action];
     loadConfirmTitle.textContent = `确认${label}动作`;
-    loadConfirmDescription.firstElementChild.textContent = `${label}动作会覆盖临时动作，原有内容及未应用草稿将被替换。`;
+    loadConfirmDescription.firstElementChild.textContent = `${label}动作会覆盖临时动作，原有内容将被替换。`;
     loadContinue.textContent = `继续${label}`;
     loadConfirm.showModal();
   }
@@ -590,10 +538,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     samplePanel.focus({ preventScroll: true });
   });
   listen(sampleClose, 'click', () => { samplePanel.hidden = true; });
-  async function copySample(asPython = false) {
-    const json = sampleCode.textContent;
-    const text = asPython ? `data = ${json}` : json;
-    const successMessage = asPython ? '已复制 py 字典' : '已复制JSON内容';
+  async function copySample() {
+    refreshSample();
+    const text = sampleCode.textContent;
+    const successMessage = '已复制PY代码。';
     try {
       await navigator.clipboard.writeText(text);
       sampleStatus.textContent = successMessage;
@@ -610,7 +558,11 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     }
   }
   listen(sampleCopy, 'click', () => copySample());
-  listen(sampleCopyPython, 'click', () => copySample(true));
+  listen(sampleDownload, 'click', () => action(() => {
+    refreshSample();
+    downloadPython(sampleCode.textContent, `${activeRobot.id}-motion.py`);
+    sampleStatus.textContent = '已下载PY文件。';
+  }));
   listen(sampleHandle, 'pointerdown', (event) => {
     if (event.target.closest('button') || event.button !== 0) return;
     const rect = samplePanel.getBoundingClientRect();
@@ -713,7 +665,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     endPoseEdit() { if (editable) editor?.endGesture(); },
     dispose() {
       editor?.endGesture();
-      persistEditor();
       disposed = true;
       resizeObserver.disconnect();
       listeners.abort();

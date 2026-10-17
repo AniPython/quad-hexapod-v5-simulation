@@ -145,8 +145,8 @@ canvas {
 #timeline-panel button:disabled, #timeline-panel select:disabled, #custom-gait-panel button:disabled, #custom-gait-panel select:disabled { opacity: 0.45; cursor: default; }
 #timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible, #custom-gait-panel :focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 .timeline-tool-group { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.timeline-tool-group label, .timeline-draft-status label { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.timeline-position, .timeline-draft-status { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: #64748b; line-height: 1.6; }
+.timeline-tool-group label { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.timeline-position { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: #64748b; line-height: 1.6; }
 .timeline-position { margin: 2px 0 6px; }
 #timeline-position { color: #334155; font-variant-numeric: tabular-nums; }
 .timeline-track { position: relative; margin: 0 0 8px; overflow-x: auto; overflow-y: hidden; border: 1px solid #dce4ef; border-radius: 8px; background: #fff; touch-action: none; scrollbar-width: thin; }
@@ -165,7 +165,6 @@ canvas {
 #timeline-panel .keyframe-marker:hover:not(:disabled) { border: 0; background: #eff6ff; }
 #timeline-panel .keyframe-marker[aria-pressed="true"] { background: #dbeafe; box-shadow: inset 0 0 0 1px #93c5fd; }
 #timeline-panel .keyframe-marker[aria-pressed="true"]::before { background: #2563eb; border-color: #1d4ed8; }
-#timeline-panel .keyframe-marker.has-draft::before { outline: 2px solid #f59e0b; outline-offset: 2px; }
 #timeline-panel .is-dragging, #timeline-panel .is-dragging .keyframe-marker, #timeline-panel .is-dragging #timeline-cursor { cursor: grabbing; }
 #keyframe-target-marker { position: absolute; z-index: 3; top: 30px; width: 16px; height: 16px; box-sizing: border-box; border: 2px dashed #f97316; border-radius: 2px; background: #fff7ed; transform: translateX(-50%) rotate(45deg); pointer-events: none; }
 #keyframe-target-marker.is-conflict { border-color: #dc2626; background: #fee2e2; }
@@ -185,8 +184,6 @@ canvas {
 .transport-controls label { display: inline-flex; align-items: center; gap: 2px; }
 #keyframe-time { width: 70px; }
 #timeline-seek-time { box-sizing: border-box; width: 84px; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 5px; color: #334155; font: inherit; }
-.timeline-draft-status { margin-top: 9px; }
-#keyframe-draft-status.is-dirty { color: #b45309; }
 #timeline-panel #update-keyframe:not(:disabled) { background: #2563eb; border-color: #2563eb; color: white; }
 #keyframe-time, #keyframe-name { background: #fff; }
 #keyframe-name { box-sizing: border-box; width: 110px; min-height: 30px; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 8px; color: #334155; font: inherit; transition: border-color .15s, box-shadow .15s; }
@@ -220,10 +217,11 @@ canvas {
 .motion-sample-copy { align-self: flex-end; flex: none; padding: 6px 10px; border: 1px solid #3c5e8d; border-radius: 7px; background: #223b5e; color: #d9e9ff; font: inherit; font-size: 11px; cursor: pointer; }
 .motion-sample-copy:hover { background: #2c4c75; }
 .motion-sample-content pre { flex: 1; min-height: 0; margin: 8px 0 4px; overflow: auto; color: #dbe6f4; font: 12px/1.65 Consolas, "Cascadia Code", monospace; tab-size: 2; }
-.json-key { color: #8bc5ff; }
-.json-string { color: #a8dba8; }
-.json-number { color: #ffc777; }
-.json-literal { color: #d4a7ff; }
+.python-name { color: #8bc5ff; }
+.python-operator { color: #dbe6f4; }
+.python-string { color: #a8dba8; }
+.python-number { color: #ffc777; }
+.python-keyword { color: #d4a7ff; }
 .motion-sample-status { min-height: 16px; margin: 2px 0 0; color: #9eacc0; font-size: 10px; }
 .physics-panel { margin: 0; }
 .physics-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 10px; cursor: pointer; }
