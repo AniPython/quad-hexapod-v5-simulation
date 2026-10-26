@@ -54,6 +54,12 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       slider.dataset.servo = name;
       slider.setAttribute('aria-label', `${labelText}(${name}) 角度`);
       slider.title = name.endsWith('U') ? '减小：向后摆；增大：向前摆' : '减小：向下压；增大：向上抬';
+      const sliderTrack = document.createElement('div');
+      sliderTrack.className = 'servo-slider-track';
+      const thumbLabel = document.createElement('span');
+      thumbLabel.className = 'servo-slider-thumb-label';
+      thumbLabel.setAttribute('aria-hidden', 'true');
+      sliderTrack.append(slider, thumbLabel);
       const output = document.createElement('output');
       output.id = `${name.toLowerCase()}-angle-value`;
       output.htmlFor = slider.id;
@@ -83,9 +89,9 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       const nameLine = document.createElement('div');
       nameLine.className = 'servo-name-line';
       nameLine.append(label, resetOne, linkControls);
-      row.append(nameLine, slider, angleReadout);
+      row.append(nameLine, sliderTrack, angleReadout);
       container.appendChild(row);
-      rows.set(name, { slider, output, actual });
+      rows.set(name, { slider, output, actual, thumbLabel });
   }
   const linkModes = new Map();
   function pairedServo(name) {
@@ -148,11 +154,16 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     }
   }
   function showAngle(name, angle) {
-    const { slider, output } = rows.get(name);
+    const { slider, output, thumbLabel } = rows.get(name);
     slider.value = String(angle);
     const displayAngle = Number(angle.toFixed(1));
     const offset = Math.round(displayAngle - 90);
     output.value = `${displayAngle}° (${offset})`;
+    thumbLabel.innerHTML = `<span>${displayAngle}°</span><span>${offset}</span>`;
+    const range = Number(slider.max) - Number(slider.min);
+    const progress = range ? Math.max(0, Math.min(1, (displayAngle - Number(slider.min)) / range)) : 0;
+    // 与原生 range 拇指使用同一段行程；百分比随布局更新，避免缩放或隐藏面板后错位。
+    thumbLabel.style.left = `calc(${progress * 100}% + var(--servo-thumb-width) * ${0.5 - progress})`;
     slider.setAttribute('aria-valuetext', `${displayAngle} 度`);
   }
   function fail(message) {

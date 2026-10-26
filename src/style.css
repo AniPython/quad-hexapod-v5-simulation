@@ -116,6 +116,13 @@ canvas {
 #timeline-panel .servo-name-line .servo-link-controls { display: flex; flex: none; gap: 3px; margin: 0; }
 #timeline-panel .servo-name-line .servo-link-button { min-width: 0; padding: 2px 4px; border-radius: 5px; font-size: 12px; line-height: 1.2; }
 .servo-grid .servo-row input { order: 2; min-width: 0; }
+.servo-slider-track { --servo-thumb-width: 106px; --servo-thumb-height: 34px; position: relative; order: 2; min-width: 0; height: 40px; }
+.servo-slider-track input { position: relative; z-index: 1; box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0; background: transparent; }
+.servo-slider-thumb-label { position: absolute; z-index: 2; top: 50%; box-sizing: border-box; display: flex; width: var(--servo-thumb-width); height: var(--servo-thumb-height); align-items: stretch; overflow: hidden; border: 1px solid #1d4ed8; border-radius: 999px; background: #2563eb; color: #fff; box-shadow: 0 1px 4px rgb(15 23 42 / 28%); font-size: 12px; font-weight: 700; line-height: 32px; font-variant-numeric: tabular-nums; pointer-events: none; transform: translate(-50%, -50%); }
+.servo-slider-thumb-label span { box-sizing: border-box; flex: 1; min-width: 0; padding: 0 3px; text-align: center; }
+.servo-slider-thumb-label span + span { border-left: 1px solid rgb(255 255 255 / 65%); background: #1e40af; }
+.servo-slider-track input:disabled + .servo-slider-thumb-label { border-color: #94a3b8; background: #94a3b8; box-shadow: none; }
+.servo-slider-track input:disabled + .servo-slider-thumb-label span + span { background: #64748b; }
 .servo-angle-readout { position: absolute; top: 7px; right: 8px; display: flex; align-items: baseline; gap: 2px; color: #2563eb; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .servo-angle-readout output { margin: 0; color: inherit; font: inherit; }
 .servo-grid .servo-actual { color: #64748b; font: inherit; }
@@ -270,8 +277,19 @@ canvas {
 .timeline-toolbar h2 { font-size: 17px; letter-spacing: -.02em; }
 .motion-files { gap: 6px; }
 #timeline-panel .motion-files button, #custom-gait-panel .motion-files button { min-height: 32px; border-radius: 8px; padding: 6px 10px; font-weight: 600; }
-#timeline-panel .servo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#timeline-panel .servo-grid { grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 6px; }
 #timeline-panel .servo-grid .servo-row { padding: 6px 7px; border-color: #e5eaf1; background: #f8fafc; }
+#timeline-panel .servo-slider-track input { appearance: none; -webkit-appearance: none; }
+#timeline-panel .servo-slider-track input { touch-action: none; }
+#timeline-panel .servo-slider-thumb-label { pointer-events: none; }
+#timeline-panel .servo-slider-track input::-webkit-slider-runnable-track { height: 6px; border: 1px solid #cbd5e1; border-radius: 999px; background: #e2e8f0; }
+#timeline-panel .servo-slider-track input::-moz-range-track { height: 6px; border: 1px solid #cbd5e1; border-radius: 999px; background: #e2e8f0; }
+#timeline-panel .servo-slider-track input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: var(--servo-thumb-width); height: var(--servo-thumb-height); margin-top: calc((6px - var(--servo-thumb-height)) / 2); border: 0; background: transparent; cursor: grab; }
+#timeline-panel .servo-slider-track input::-moz-range-thumb { width: var(--servo-thumb-width); height: var(--servo-thumb-height); border: 0; background: transparent; cursor: grab; }
+#timeline-panel .servo-slider-track input:active { cursor: grabbing; }
+#timeline-panel .servo-slider-track input:disabled { cursor: not-allowed; }
+#timeline-panel .servo-slider-track input:disabled::-webkit-slider-thumb { cursor: not-allowed; }
+#timeline-panel .servo-slider-track input:disabled::-moz-range-thumb { cursor: not-allowed; }
 #timeline-panel .motion-metadata, #custom-gait-panel .motion-metadata { display: grid; flex: 1 1 400px; grid-template-columns: auto minmax(90px, .8fr) auto minmax(130px, 1.4fr); align-items: center; gap: 6px; min-width: 280px; }
 #timeline-panel .motion-metadata label, #custom-gait-panel .motion-metadata label { color: #64748b; white-space: nowrap; }
 #timeline-panel .motion-metadata input, #custom-gait-panel .motion-metadata input { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; }
