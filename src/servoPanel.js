@@ -151,7 +151,8 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     const { slider, output } = rows.get(name);
     slider.value = String(angle);
     const displayAngle = Number(angle.toFixed(1));
-    output.value = `${displayAngle}°`;
+    const offset = Math.round(displayAngle - 90);
+    output.value = `${displayAngle}° (${offset})`;
     slider.setAttribute('aria-valuetext', `${displayAngle} 度`);
   }
   function fail(message) {
@@ -258,7 +259,11 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     syncActualAngles(angles) {
       for (const [name, angle] of Object.entries(angles)) {
         const row = rows.get(name);
-        if (row) row.actual.textContent = ` / ${angle.toFixed(1)}°`;
+        if (row) {
+          const displayAngle = Number(angle.toFixed(1));
+          const offset = Math.round(displayAngle - 90);
+          row.actual.textContent = ` / ${displayAngle}° (${offset})`;
+        }
       }
     },
     dispose() {
