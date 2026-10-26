@@ -248,3 +248,38 @@ test('四足：六种振荡器步态连续播放时下关节无持续高频抖�
     } finally { physics.dispose(); }
   }
 `));
+
+
+test('身体 IK：基准、脚端几何、误差与限位', () => check(`
+  const { bodyBasePose, bodyServoOrder, bodyFootPosition, solveBodyPose } = await load('bodyIK');
+  assert.deepEqual(bodyServoOrder.map(name => bodyBasePose[name]), [45,90,90,45,45,90,90,45]);
+  const zero = solveBodyPose();
+  assert.deepEqual(zero.pose, bodyBasePose);
+  assert.ok(zero.maxError < 1e-8);
+  const markers = legAssemblies.map(leg => {
+    const marker = new Group();
+    marker.position.copy(model.getObjectByName(activeRobot.rootNode).localToWorld(new Vector3(...activeRobot.footPadCenters[leg.name])));
+    model.add(marker);
+    model.getObjectByName(leg.lowerLimb).attach(marker);
+    return [leg.name, marker];
+  });
+  createRobotPivots(model, bindRobotJoints(model));
+  const controller = createServoController(model);
+  const center = new Vector3(0.033, 0.04, 0.018600037).applyQuaternion(model.getObjectByName(activeRobot.rootNode).quaternion);
+  for (const command of [{x:0,y:0,r:0}, {x:10,y:-5,r:8}, {x:-30,y:30,r:-25}]) {
+    const result = solveBodyPose(command);
+    controller.applyPose(result.pose);
+    model.updateWorldMatrix(true, true);
+    let error = 0;
+    for (const [leg, marker] of markers) {
+      const computed = bodyFootPosition(leg, result.pose);
+      assert.ok(marker.getWorldPosition(new Vector3()).sub(center).distanceTo(computed) < 1e-7);
+      const target = result.targets[leg];
+      assert.ok(computed.distanceTo(target) <= bodyFootPosition(leg, bodyBasePose).distanceTo(target) + 1e-9);
+      error = Math.max(error, computed.distanceTo(target) * 1000);
+    }
+    assert.ok(Math.abs(error - result.maxError) < 1e-8);
+    assert.ok(Object.values(result.pose).every(angle => Number.isFinite(angle) && angle >= 0 && angle <= 180));
+  }
+  assert.throws(() => solveBodyPose({ x: NaN }));
+`));

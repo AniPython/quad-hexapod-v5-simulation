@@ -12,6 +12,7 @@ import { createTimelinePanel } from './timelinePanel.js';
 import { createGaitPanel } from './gaitPanel.js';
 import { createOscillator } from './oscillator.js';
 import { createCustomGaitPanel } from './customGaitPanel.js';
+import { createBodyPosePanel } from './bodyPosePanel.js';
 import './style.css';
 
 const viewport = document.querySelector('#app');
@@ -44,8 +45,14 @@ function toggleColliders() {
 }
 collisionButton.addEventListener('click', toggleColliders);
 let servoPanel = null;
+let bodyPosePanel = null;
+let poseEditable = false;
 const timelinePanel = createTimelinePanel({
-  onEditModeChange: (editable) => servoPanel?.setEditable(editable),
+  onEditModeChange: (editable) => {
+    poseEditable = editable;
+    servoPanel?.setEditable(editable);
+    bodyPosePanel?.setEditable(editable);
+  },
   onTemporaryActionActivate: () => {
     servoPanel?.clearPoseSelection();
     gaitPanel.clearSelection();
@@ -179,6 +186,18 @@ const locomotionRoot = new THREE.Group();
 locomotionRoot.name = 'LocomotionRoot';
 scene.add(locomotionRoot);
 locomotionRoot.add(modelRoot);
+if (activeRobot.id === 'quad') {
+  bodyPosePanel = createBodyPosePanel({
+    camera, controls, canvas: renderer.domElement, modelRoot,
+    onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
+    onPose: (angles) => {
+      servoPanel.syncAngles(angles, '身体姿态编辑 · 舵机目标角度');
+      timelinePanel.poseEdited();
+    },
+    onEditEnd: () => timelinePanel.endPoseEdit(),
+  });
+  bodyPosePanel.setEditable(poseEditable);
+}
 let jointsReady = false;
 let disposed = false;
 let robotJoints = new Map();
@@ -297,6 +316,7 @@ loader.load(
           },
         });
         timelinePanel.connect(timeline);
+        bodyPosePanel?.connect(servoController);
         oscillator = createOscillator(servoController, {
           onBeforeApply: () => {
             timeline.pause();
@@ -384,7 +404,8 @@ renderer.setAnimationLoop((now) => {
   });
   if (physics) {
     const p = simulation.getBodyPosition();
-    if (previousBodyPosition) {
+    bodyPosePanel?.observeAngles(simulation.controller.getServoAngles());
+    if (previousBodyPosition && !bodyPosePanel?.isDragging) {
       const delta = new THREE.Vector3(p.x - previousBodyPosition.x, 0, p.z - previousBodyPosition.z);
       camera.position.add(delta); controls.target.add(delta);
     }
@@ -416,6 +437,7 @@ if (import.meta.hot) {
     timeline = null;
     oscillator = null;
     servoPanel.dispose();
+    bodyPosePanel?.dispose();
     window.removeEventListener('resize', resize);
     viewportResizeObserver.disconnect();
     renderer.setAnimationLoop(null);

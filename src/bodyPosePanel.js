@@ -1,0 +1,195 @@
+import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { solveBodyPose } from './bodyIK.js';
+
+export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBeforeEdit, onPose, onEditEnd }) {
+  const element = document.createElement('section');
+  element.className = 'body-pose-panel';
+  element.innerHTML = `<button type="button" class="body-pose-toggle" aria-expanded="false" aria-controls="body-pose-content">身体姿态编辑器</button>
+    <div id="body-pose-content" hidden>
+    <svg class="body-pose-xy" viewBox="0 0 200 200" tabindex="0" role="group" aria-label="X/Y 坐标控制区，拖动圆点或使用方向键调整，Home 归零">
+      <path class="body-pose-xy-grid" d="M56 12V188M144 12V188M12 56H188M12 144H188"/>
+      <path class="body-pose-xy-axes" d="M12 100H188M100 12V188M184 96L188 100L184 104M96 16L100 12L104 16"/>
+      <text x="180" y="91">X</text><text x="109" y="23">Y</text>
+      <circle class="body-pose-xy-dot" cx="100" cy="100" r="8"/>
+    </svg>
+    <div class="body-pose-sliders servo-grid"></div>
+    <p>X 向右 / Y 向前 · mm；R 顺时针 · °<br>相对固定基准的目标值，并非实测身体位置。</p>
+    <button type="button" class="body-pose-zero"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg><span>恢复基准姿态</span></button>
+    <p class="body-pose-status" role="status">切换到时间轴“编辑”，恢复基准后即可尝试；俯视图拖动机器人可调整 X/Y。</p></div>`;
+  document.querySelector('#app').append(element);
+  const toggle = element.querySelector('.body-pose-toggle');
+  const content = element.querySelector('#body-pose-content');
+  const status = element.querySelector('.body-pose-status');
+  const zero = element.querySelector('.body-pose-zero');
+  const xyPad = element.querySelector('.body-pose-xy');
+  const xyDot = element.querySelector('.body-pose-xy-dot');
+  let padPointer = null;
+  const rows = new Map(), values = { x: 0, y: 0, r: 0 };
+  let controller = null, editable = false, savedView = null, drag = null, lastPose = null;
+  const abort = new AbortController();
+  const listen = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: abort.signal });
+  for (const [key, limit, unit] of [['x', 30, 'mm'], ['y', 30, 'mm'], ['r', 25, '°']]) {
+    const row = document.createElement('div');
+    row.className = 'servo-row';
+    row.innerHTML = `<div class="body-pose-name"><label for="body-${key}">${key.toUpperCase()}</label><div class="body-pose-value-controls"><button type="button" class="body-pose-reset" aria-label="${key.toUpperCase()} 复位到 0">复位</button><input class="body-pose-number" type="number" min="${-limit}" max="${limit}" step="0.1" value="0" aria-label="${key.toUpperCase()} ${unit}"></div></div>
+      <div class="servo-slider-track"><input id="body-${key}" type="range" min="${-limit}" max="${limit}" step="0.1" value="0"><span class="servo-slider-thumb-label" aria-hidden="true"><span>0 ${unit}</span></span></div>`;
+    element.querySelector('.body-pose-sliders').append(row);
+    const range = row.querySelector('[type=range]'), number = row.querySelector('[type=number]'), label = row.querySelector('.servo-slider-thumb-label');
+    const reset = row.querySelector('.body-pose-reset');
+    rows.set(key, { range, number, label, reset, limit, unit });
+    listen(reset, 'click', () => {
+      if (!controller || !editable) return;
+      values[key] = 0;
+      apply();
+      onEditEnd();
+    });
+    for (const input of [range, number]) {
+      listen(input, 'input', () => {
+        if (!input.value.trim() || !Number.isFinite(input.valueAsNumber)) return;
+        values[key] = Math.max(-limit, Math.min(limit, input.valueAsNumber));
+        apply();
+      });
+      listen(input, 'change', () => { refresh(); onEditEnd(); });
+    }
+  }
+  function refresh() {
+    for (const [key, { range, number, label, reset, limit, unit }] of rows) {
+      range.value = number.value = String(Number(values[key].toFixed(1)));
+      label.firstElementChild.textContent = `${Number(values[key].toFixed(1))} ${unit}`;
+      const t = (values[key] + limit) / (2 * limit);
+      label.style.left = `calc(${t * 100}% + var(--servo-thumb-width) * ${0.5 - t})`;
+      range.disabled = number.disabled = reset.disabled = !controller || !editable;
+    }
+    zero.disabled = !controller || !editable;
+    xyDot.setAttribute('cx', String(100 + values.x / 30 * 88));
+    xyDot.setAttribute('cy', String(100 - values.y / 30 * 88));
+    xyPad.setAttribute('aria-disabled', String(!controller || !editable));
+    xyPad.tabIndex = controller && editable ? 0 : -1;
+    xyPad.setAttribute('aria-label', `X/Y 坐标控制区，X ${values.x.toFixed(1)} mm，Y ${values.y.toFixed(1)} mm。拖动或用方向键调整，Home 归零`);
+  }
+  function apply() {
+    if (!controller || !editable) return;
+    onBeforeEdit();
+    const result = solveBodyPose(values);
+    controller.applyPose(result.pose);
+    lastPose = result.pose;
+    onPose(result.pose);
+    status.textContent = `${result.maxError > 1 ? '近似姿态' : '目标姿态'} · 最大脚端误差 ${result.maxError.toFixed(2)} mm。保存仍为舵机角度。`;
+    refresh();
+  }
+  function endDrag() {
+    if (!drag) return;
+    if (canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+    drag = null;
+    onEditEnd();
+  }
+  function updatePad(event) {
+    const rect = xyPad.getBoundingClientRect();
+    values.x = Math.round(Math.max(-30, Math.min(30, ((event.clientX - rect.left) / rect.width * 200 - 100) / 88 * 30)) * 10) / 10;
+    values.y = Math.round(Math.max(-30, Math.min(30, (100 - (event.clientY - rect.top) / rect.height * 200) / 88 * 30)) * 10) / 10;
+    apply();
+  }
+  function endPadDrag() {
+    if (padPointer === null) return;
+    const id = padPointer;
+    padPointer = null;
+    if (xyPad.hasPointerCapture(id)) xyPad.releasePointerCapture(id);
+    xyPad.classList.remove('is-dragging');
+    onEditEnd();
+  }
+  listen(xyPad, 'pointerdown', event => {
+    if (!controller || !editable || event.button !== 0 || padPointer !== null) return;
+    event.preventDefault();
+    xyPad.focus({ preventScroll: true });
+    padPointer = event.pointerId;
+    xyPad.setPointerCapture(padPointer);
+    xyPad.classList.add('is-dragging');
+    updatePad(event);
+  });
+  listen(xyPad, 'pointermove', event => {
+    if (event.pointerId === padPointer) updatePad(event);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(xyPad, type, event => {
+    if (event.pointerId === padPointer) endPadDrag();
+  });
+  listen(xyPad, 'keydown', event => {
+    if (!controller || !editable || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 0.1 : 1;
+    if (event.key === 'Home') { values.x = 0; values.y = 0; }
+    else {
+      const axis = ['ArrowLeft', 'ArrowRight'].includes(event.key) ? 'x' : 'y';
+      const direction = ['ArrowLeft', 'ArrowDown'].includes(event.key) ? -1 : 1;
+      values[axis] = Math.round(Math.max(-30, Math.min(30, values[axis] + direction * step)) * 10) / 10;
+    }
+    apply(); onEditEnd();
+  });
+  listen(zero, 'click', () => { Object.assign(values, { x: 0, y: 0, r: 0 }); apply(); onEditEnd(); });
+  listen(toggle, 'click', () => {
+    const open = content.hidden;
+    content.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    endDrag();
+    endPadDrag();
+    if (open) {
+      savedView = { offset: camera.position.clone().sub(controls.target), up: camera.up.clone(), rotate: controls.enableRotate };
+      const distance = camera.position.distanceTo(controls.target);
+      camera.position.copy(controls.target).add(new Vector3(0, distance, 0));
+      camera.up.set(0, 0, -1);
+      controls.enableRotate = false;
+    } else if (savedView) {
+      camera.position.copy(controls.target).add(savedView.offset);
+      camera.up.copy(savedView.up);
+      controls.enableRotate = savedView.rotate;
+    }
+    camera.lookAt(controls.target);
+    controls.update();
+    refresh();
+  });
+  const ray = new Raycaster(), pointer = new Vector2();
+  function setRay(event) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
+    ray.setFromCamera(pointer, camera);
+  }
+  listen(canvas, 'pointerdown', event => {
+    if (content.hidden || !controller || !editable || event.button !== 0) return;
+    setRay(event);
+    const hit = ray.intersectObject(modelRoot, true).find(hit => {
+      for (let node = hit.object; node; node = node.parent) if (!node.visible) return false;
+      return true;
+    });
+    if (!hit) return;
+    const plane = new Plane(new Vector3(0, 1, 0), -hit.point.y);
+    drag = { id: event.pointerId, plane, start: hit.point.clone(), values: { ...values } };
+    canvas.setPointerCapture(event.pointerId);
+    event.stopImmediatePropagation(); event.preventDefault();
+  }, { capture: true });
+  listen(canvas, 'pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    event.stopImmediatePropagation();
+    setRay(event);
+    const point = ray.ray.intersectPlane(drag.plane, new Vector3());
+    if (!point) return;
+    values.x = Math.max(-30, Math.min(30, drag.values.x + (point.x - drag.start.x) * 1000));
+    values.y = Math.max(-30, Math.min(30, drag.values.y - (point.z - drag.start.z) * 1000));
+    apply();
+  }, { capture: true });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(canvas, type, event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    event.stopImmediatePropagation(); endDrag();
+  }, { capture: true });
+  refresh();
+  return {
+    get isDragging() { return Boolean(drag); },
+    observeAngles(angles) {
+      if (lastPose && Object.keys(lastPose).some(name => Math.abs(lastPose[name] - angles[name]) > 1e-6)) {
+        lastPose = null;
+        status.textContent = '舵机已由其他操作修改；再次调整 X/Y/R 将按固定基准重新计算。';
+      }
+    },
+    connect(value) { controller = value; refresh(); },
+    setEditable(value) { editable = value; if (!editable) { endDrag(); endPadDrag(); } refresh(); },
+    dispose() { endDrag(); endPadDrag(); abort.abort(); element.remove(); },
+  };
+}
