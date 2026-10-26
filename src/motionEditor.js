@@ -2,7 +2,7 @@
 const clone = (value) => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export function snapTimelineTime(time, { enabled = true, step = 50, candidates = [], pixelsPerMs = 1 } = {}) {
+export function snapTimelineTime(time, { enabled = true, step = 100, candidates = [], pixelsPerMs = 1 } = {}) {
   const raw = Math.max(0, Math.round(time));
   if (!enabled) return raw;
   const nearest = candidates.filter(Number.isSafeInteger).filter(t => t >= 0)
@@ -143,8 +143,20 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       canUndo: undoStack.length > 0 || gesture !== null, canRedo: redoStack.length > 0,
       hasClipboard: clipboard !== null };
   }
+  function saveFramePose(servos) {
+    if (!draft || draft.sourceTime === null) throw new Error('请先选择要保存数组的关键帧');
+    const frame = frameAt(draft.sourceTime);
+    if (!frame) throw new Error('所选关键帧已不存在，请重新选择');
+    const next = clone(servos);
+    transact(() => {
+      timeline.updateKeyframe(frame.time, frame.time, next, frame.name);
+      draft.servos = next;
+      timeline.seek(draft.anchorTime, { allowBeyondEnd: true });
+      timeline.previewPose(draft.servos);
+    });
+  }
   return {
-    getState, navigate, beginGesture, endGesture, beforePoseEdit, poseEdited, setDraft, apply, insert, move,
+    getState, navigate, beginGesture, endGesture, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose,
     revert() {
       if (!draft) return;
       transact(() => {

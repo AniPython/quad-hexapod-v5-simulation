@@ -109,12 +109,14 @@
           <button id="remove-keyframe" type="button" disabled>删除此帧</button>
           <button id="keyframe-copy" type="button" title="复制所选帧 Ctrl+C" disabled>复制帧</button>
           <button id="keyframe-paste" type="button" title="粘贴到播放头 Ctrl+V" disabled>粘贴帧</button>
+          <button id="keyframe-array-open" type="button" title="查看或编辑所选帧的角度数组" disabled>帧数组</button>
+          <button id="keyframe-reset-all" type="button" title="将所选帧的全部舵机复位到 90°" disabled>复位当前帧</button>
           <button id="timeline-undo" class="timeline-history-button" type="button" title="撤销 Ctrl+Z" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7" /></svg></button>
           <button id="timeline-redo" class="timeline-history-button" type="button" title="反撤销 Ctrl+Y / Ctrl+Shift+Z" aria-label="反撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg></button>
           <div class="timeline-tool-group" aria-label="吸附与网格">
             <label><input id="timeline-snap" type="checkbox" checked /> 吸附</label>
             <label for="timeline-step">网格</label>
-            <select id="timeline-step"><option value="10">10ms</option><option value="50" selected>50ms</option><option value="100">100ms</option></select>
+            <select id="timeline-step"><option value="10">10ms</option><option value="50">50ms</option><option value="100" selected>100ms</option><option value="200">200ms</option><option value="500">500ms</option></select>
           </div>
         </div>
         <div class="transport-controls">
@@ -268,6 +270,24 @@
         <button id="load-motion-continue" type="button">继续载入</button>
       </div>
     </dialog>
+    <section id="keyframe-array-panel" class="motion-sample-panel" role="dialog" aria-labelledby="keyframe-array-title" aria-describedby="keyframe-array-hint" aria-modal="false" tabindex="-1" hidden>
+      <header id="keyframe-array-drag-handle" class="motion-sample-header">
+        <div><h2 id="keyframe-array-title">帧数组</h2><span id="keyframe-array-meta"></span></div>
+        <button id="keyframe-array-close" class="motion-sample-close" type="button" aria-label="关闭帧数组" title="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="motion-sample-content">
+        <p id="keyframe-array-hint" class="gait-array-hint">顺序与滑块面板一致，从左到右、从上到下。目标角度为 0～180°，支持小数；保存将直接更新所选帧，可撤销。</p>
+        <div id="keyframe-array-order" class="frame-array-order" aria-label="数组索引与舵机对应关系"></div>
+        <textarea id="keyframe-array-input" aria-label="所选帧的目标角度数组" aria-describedby="keyframe-array-hint keyframe-array-status" spellcheck="false" autocapitalize="off"></textarea>
+        <div class="gait-array-actions">
+          <button id="keyframe-array-save" class="motion-sample-copy" type="button" disabled>保存</button>
+          <button id="keyframe-array-cancel" class="motion-sample-copy" type="button">关闭</button>
+        </div>
+        <p id="keyframe-array-status" class="motion-sample-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
     <section id="motion-sample-panel" class="motion-sample-panel" role="dialog" aria-labelledby="motion-sample-title" aria-modal="false" tabindex="-1" hidden>
       <header id="motion-sample-drag-handle" class="motion-sample-header">
         <div><h2 id="motion-sample-title">关键帧动作 Python 代码</h2><span>Python · 只读 · 可复制或下载 .py</span></div>

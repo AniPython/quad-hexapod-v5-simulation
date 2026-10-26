@@ -1,8 +1,9 @@
 import { activeRobot, robotStorageKey } from './robotProfile.js';
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
 import { toPythonCode, highlightPython, downloadPython } from './pythonCode.js';
-import { robotConfig } from './robotConfig.js';
+import { robotConfig, servoPanelOrder } from './robotConfig.js';
 import { createMotionEditor, snapTimelineTime } from './motionEditor.js';
+import { formatFrameArray, parseFrameArray } from './frameArray.js';
 
 export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryActionActivate = () => {} } = {}) {
   const temporaryActionStorageKey = robotStorageKey('temporary-action');
@@ -33,6 +34,17 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const redo = panel.querySelector('#timeline-redo');
   const copy = panel.querySelector('#keyframe-copy');
   const paste = panel.querySelector('#keyframe-paste');
+  const frameArrayOpen = panel.querySelector('#keyframe-array-open');
+  const resetFrame = panel.querySelector('#keyframe-reset-all');
+  const frameArrayPanel = document.querySelector('#keyframe-array-panel');
+  const frameArrayMeta = document.querySelector('#keyframe-array-meta');
+  const frameArrayOrder = document.querySelector('#keyframe-array-order');
+  const frameArrayInput = document.querySelector('#keyframe-array-input');
+  const frameArraySave = document.querySelector('#keyframe-array-save');
+  const frameArrayStatus = document.querySelector('#keyframe-array-status');
+  const frameArrayClose = document.querySelector('#keyframe-array-close');
+  const frameArrayCancel = document.querySelector('#keyframe-array-cancel');
+  const frameArrayHandle = document.querySelector('#keyframe-array-drag-handle');
   const revert = panel.querySelector('#revert-keyframe');
   const message = panel.querySelector('#timeline-message');
   const save = document.querySelector('#save-motion');
@@ -71,6 +83,14 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   let drag = null;
   let suppressMarkerClick = false;
   let confirmAction = null;
+  let frameArraySourceTime = null;
+  let frameArraySourceJSON = '';
+
+  frameArrayOrder.replaceChildren(...servoPanelOrder.map((name, index) => {
+    const item = document.createElement('span');
+    item.textContent = `${index}: ${name}`;
+    return item;
+  }));
 
   function showMessage(text, type = 'info') {
     message.textContent = text;
@@ -159,6 +179,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   }
 
   function setEditMode(nextEditable) {
+    closeFrameArray();
     if (nextEditable && !activeTemporaryAction) {
       if (temporaryActionJSON) {
         if (!restoreTemporaryAction()) saveTemporaryAction();
@@ -284,6 +305,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     redo.disabled = !editable || !edit?.canRedo;
     copy.disabled = !sourceExists;
     paste.disabled = !editable || !edit?.hasClipboard;
+    frameArrayOpen.disabled = !sourceExists;
+    resetFrame.disabled = !editable || !sourceExists;
+    frameArrayOpen.title = sourceExists ? '查看或编辑所选帧的角度数组' : '请先选中一个关键帧';
+    if (!frameArrayPanel.hidden && (!sourceExists || selectedTime !== frameArraySourceTime)) closeFrameArray();
     draftTime.disabled = !editable || !sourceExists;
   }
   function action(fn) {
@@ -381,7 +406,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(viewport, 'pointercancel', event => finishDrag(event, true));
   listen(viewport, 'lostpointercapture', event => finishDrag(event, true));
   listen(document, 'keydown', (event) => {
-    if (!timeline || panel.hidden || !editable || loadConfirm.open || !samplePanel.hidden
+    if (!timeline || panel.hidden || !editable || loadConfirm.open || !samplePanel.hidden || !frameArrayPanel.hidden
       || event.target.closest('textarea, select, [contenteditable="true"]')
       || (event.target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(event.target.type))
       || window.getSelection()?.toString()) return;
@@ -423,6 +448,69 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(redo, 'click', () => action(() => editor.redo()));
   listen(copy, 'click', () => action(() => { editor.copy(); showMessage('已复制所选帧姿态，可在播放头处粘贴。'); }));
   listen(paste, 'click', () => action(() => { editor.paste(); showMessage('已在播放头处粘贴关键帧。'); }));
+  listen(resetFrame, 'click', () => action(() => {
+    if (!editable) return;
+    closeFrameArray();
+    editor.saveFramePose(Object.fromEntries(servoPanelOrder.map(name => [name, 90])));
+    showMessage(`已将当前帧的全部 ${servoPanelOrder.length} 个舵机复位到 90°，可撤销。`);
+  }));
+  function closeFrameArray() {
+    const wasOpen = !frameArrayPanel.hidden;
+    frameArrayPanel.hidden = true;
+    frameArraySourceTime = null;
+    frameArraySourceJSON = '';
+    if (wasOpen) frameArrayOpen.focus({ preventScroll: true });
+  }
+  listen(frameArrayOpen, 'click', () => action(() => {
+    const draft = editor.getState().draft;
+    const frame = timeline.getState().keyframes.find(frame => frame.time === draft?.sourceTime);
+    if (!frame) throw new Error('请先选中一个关键帧');
+    timeline.pause();
+    editor.endGesture();
+    frameArraySourceTime = frame.time;
+    frameArraySourceJSON = JSON.stringify(frame);
+    frameArrayMeta.textContent = `${frame.name ? `${frame.name} · ` : ''}${frame.time}ms · ${servoPanelOrder.length} 项角度 · ${editable ? '可编辑' : '只读'}`;
+    frameArrayInput.value = formatFrameArray(draft.servos);
+    frameArrayInput.readOnly = !editable;
+    frameArrayInput.removeAttribute('aria-invalid');
+    frameArraySave.disabled = !editable;
+    frameArrayStatus.textContent = editable ? '' : '当前为只读状态；切换到“编辑”后可保存数组。';
+    frameArrayStatus.classList.remove('warning');
+    frameArrayPanel.hidden = false;
+    frameArrayInput.focus({ preventScroll: true });
+  }));
+  listen(frameArraySave, 'click', () => {
+    if (!timeline || !editable) return;
+    try {
+      const servos = parseFrameArray(frameArrayInput.value);
+      const draft = editor.getState().draft;
+      const frame = timeline.getState().keyframes.find(frame => frame.time === frameArraySourceTime);
+      if (!frame || draft?.sourceTime !== frameArraySourceTime || JSON.stringify(frame) !== frameArraySourceJSON) {
+        throw new Error('所选帧已变化，请关闭并重新打开帧数组。');
+      }
+      editor.saveFramePose(servos);
+      frameArraySourceJSON = JSON.stringify(timeline.getState().keyframes.find(frame => frame.time === frameArraySourceTime));
+      frameArrayInput.value = formatFrameArray(servos);
+      frameArrayInput.removeAttribute('aria-invalid');
+      frameArrayStatus.classList.remove('warning');
+      frameArrayStatus.textContent = `已保存 ${frameArraySourceTime}ms 的帧数组。`;
+      showMessage(`已保存 ${frameArraySourceTime}ms 的帧数组，可撤销。`);
+    } catch (error) {
+      frameArrayInput.setAttribute('aria-invalid', 'true');
+      frameArrayStatus.classList.add('warning');
+      frameArrayStatus.textContent = error.message;
+    }
+  });
+  listen(frameArrayInput, 'input', () => {
+    frameArrayInput.removeAttribute('aria-invalid');
+    frameArrayStatus.classList.remove('warning');
+    frameArrayStatus.textContent = '';
+  });
+  listen(frameArrayClose, 'click', closeFrameArray);
+  listen(frameArrayCancel, 'click', closeFrameArray);
+  listen(frameArrayPanel, 'keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeFrameArray(); }
+  });
   listen(remove, 'click', () => action(() => {
     editor.remove();
     showMessage('已删除所选关键帧，可撤销。');
@@ -563,27 +651,36 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     downloadPython(sampleCode.textContent, `${activeRobot.id}-motion.py`);
     sampleStatus.textContent = '已下载PY文件。';
   }));
-  listen(sampleHandle, 'pointerdown', (event) => {
-    if (event.target.closest('button') || event.button !== 0) return;
-    const rect = samplePanel.getBoundingClientRect();
-    const offsetX = event.clientX - rect.left;
-    const offsetY = event.clientY - rect.top;
-    sampleHandle.setPointerCapture(event.pointerId);
-    const move = (moveEvent) => {
-      samplePanel.style.left = `${Math.max(0, Math.min(window.innerWidth - samplePanel.offsetWidth, moveEvent.clientX - offsetX))}px`;
-      samplePanel.style.top = `${Math.max(0, Math.min(window.innerHeight - samplePanel.offsetHeight, moveEvent.clientY - offsetY))}px`;
-      samplePanel.style.right = 'auto';
-      samplePanel.style.bottom = 'auto';
-    };
-    const end = () => {
-      sampleHandle.removeEventListener('pointermove', move);
-      sampleHandle.removeEventListener('pointerup', end);
-      sampleHandle.removeEventListener('pointercancel', end);
-    };
-    sampleHandle.addEventListener('pointermove', move);
-    sampleHandle.addEventListener('pointerup', end, { once: true });
-    sampleHandle.addEventListener('pointercancel', end, { once: true });
-  });
+  function makeDraggable(floatingPanel, handle) {
+    listen(handle, 'pointerdown', (event) => {
+      if (event.target.closest('button') || event.button !== 0) return;
+      event.preventDefault();
+      const rect = floatingPanel.getBoundingClientRect();
+      const offsetX = event.clientX - rect.left;
+      const offsetY = event.clientY - rect.top;
+      const pointerId = event.pointerId;
+      const move = (moveEvent) => {
+        if (moveEvent.pointerId !== pointerId) return;
+        floatingPanel.style.left = `${Math.max(0, Math.min(window.innerWidth - floatingPanel.offsetWidth, moveEvent.clientX - offsetX))}px`;
+        floatingPanel.style.top = `${Math.max(0, Math.min(window.innerHeight - floatingPanel.offsetHeight, moveEvent.clientY - offsetY))}px`;
+        floatingPanel.style.right = 'auto';
+        floatingPanel.style.bottom = 'auto';
+      };
+      const end = (endEvent) => {
+        if (endEvent.type !== 'blur' && endEvent.pointerId !== pointerId) return;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        window.removeEventListener('blur', end);
+      };
+      window.addEventListener('pointermove', move, { signal: listeners.signal });
+      window.addEventListener('pointerup', end, { signal: listeners.signal });
+      window.addEventListener('pointercancel', end, { signal: listeners.signal });
+      window.addEventListener('blur', end, { signal: listeners.signal });
+    });
+  }
+  makeDraggable(samplePanel, sampleHandle);
+  makeDraggable(frameArrayPanel, frameArrayHandle);
   listen(file, 'change', async () => {
     const selected = file.files[0];
     if (!selected || !timeline) return;
@@ -619,6 +716,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(document, 'visibilitychange', () => { if (document.hidden) timeline?.pause(); });
 
   function fail(text) {
+    closeFrameArray();
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
     [save, newMotion, load, sampleOpen, copyToTemporary].forEach((control) => { control.disabled = true; });
     temporaryMotionButton.disabled = true;
@@ -637,7 +735,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       setEditMode(Boolean(draft.editable));
       if (draft.editor) editor.restore(draft.editor);
       snap.checked = draft.snap ?? true;
-      step.value = draft.step ?? '50';
+      step.value = draft.step ?? '100';
       syncMetadataFromTimeline();
       render();
       viewport.scrollLeft = draft.scrollLeft ?? 0;
@@ -664,6 +762,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     poseEdited() { if (editable) editor?.poseEdited(); },
     endPoseEdit() { if (editable) editor?.endGesture(); },
     dispose() {
+      closeFrameArray();
       editor?.endGesture();
       disposed = true;
       resizeObserver.disconnect();

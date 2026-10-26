@@ -23,6 +23,43 @@ function setup() {
   return { timeline, editor, editPose, changes, current: () => current };
 }
 
+test('保存帧数组只更新所选帧角度，保留待应用时间与帧名，整次保存可以撤销和重做', () => {
+  const { timeline, editor, editPose, current } = setup();
+  const original = JSON.parse(timeline.exportJSON());
+  editPose(75);
+  editor.setDraft('time', 200);
+  editor.setDraft('name', '待应用帧名');
+  editor.endGesture();
+  editor.saveFramePose(pose(85));
+  assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [0, 500]);
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(85));
+  assert.equal(timeline.getState().keyframes[0].name, '起点');
+  assert.deepEqual(timeline.getState().keyframes[1], original.keyframes[1]);
+  assert.deepEqual(JSON.parse(timeline.exportJSON()).rootMotion, original.rootMotion);
+  assert.equal(editor.getState().draft.time, 200);
+  assert.equal(editor.getState().draft.name, '待应用帧名');
+  assert.deepEqual(current(), pose(85));
+  editor.undo();
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(60));
+  assert.deepEqual(current(), pose(75));
+  editor.redo();
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(85));
+  assert.deepEqual(current(), pose(85));
+});
+
+test('保存帧数组拒绝非法姿态及未选中的帧，失败保留帧数据和编辑姿态', () => {
+  const { timeline, editor, current } = setup();
+  const original = timeline.exportJSON();
+  const draft = editor.getState().draft;
+  assert.throws(() => editor.saveFramePose(pose(181)), /角度无效/);
+  assert.equal(timeline.exportJSON(), original);
+  assert.deepEqual(editor.getState().draft, draft);
+  assert.deepEqual(current(), pose(60));
+  editor.navigate(250);
+  assert.throws(() => editor.saveFramePose(pose(85)), /请先选择/);
+  assert.equal(timeline.exportJSON(), original);
+});
+
 test('姿态调整只在当前帧生效，切换时读取已保存姿态，不保留跨帧缓存', () => {
   const { timeline, editor, editPose, current } = setup();
   const original = timeline.exportJSON();

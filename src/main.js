@@ -29,7 +29,6 @@ function switchPhysics() {
   collisionButton.setAttribute('aria-pressed', 'false');
   collisionButton.textContent = '显示碰撞体';
   servoPanel.syncAngles(simulation.controller.getServoAngles(), '已切换模式，保留目标角度');
-  servoPanel.syncActualAngles(simulation.controller.getActualAngles());
 }
 physicsSwitch.addEventListener('change', switchPhysics);
 const collisionButton = document.querySelector('#toggle-colliders');
@@ -375,7 +374,6 @@ viewportResizeObserver.observe(viewport);
 // 每帧更新控制器，以便阻尼持续生效。
 let previousTime = null;
 let previousBodyPosition = null;
-let lastActualUpdate = 0;
 let lastPhysicsUpdate = 0;
 renderer.setAnimationLoop((now) => {
   const deltaMs = previousTime === null ? 0 : now - previousTime;
@@ -391,10 +389,6 @@ renderer.setAnimationLoop((now) => {
       camera.position.add(delta); controls.target.add(delta);
     }
     previousBodyPosition = { ...p };
-    if (now - lastActualUpdate > 100) {
-      servoPanel.syncActualAngles(simulation.controller.getActualAngles());
-      lastActualUpdate = now;
-    }
     if (now - lastPhysicsUpdate > 500) {
       const center = physics.getCenterOfMass();
       physicsCenterHeight.textContent = (center.y * 1000).toFixed(0);

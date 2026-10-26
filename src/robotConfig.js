@@ -25,3 +25,8 @@ export const robotConfig = Object.freeze(Object.fromEntries(jointDefinitions.map
     direction: joint.controlDirection ?? (joint.name.endsWith('D') ? -1 : 1) * (joint.name.startsWith('L') ? -1 : 1),
   })];
 })));
+
+// 滑块与帧数组共用顺序：逐行从左到右。
+export const servoPanelOrder = Object.freeze([
+  'LFD', 'LFU', 'RFU', 'RFD', 'LMD', 'LMU', 'RMU', 'RMD', 'LBD', 'LBU', 'RBU', 'RBD',
+].filter(name => Object.hasOwn(robotConfig, name)));

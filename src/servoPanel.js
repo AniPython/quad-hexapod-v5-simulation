@@ -1,4 +1,4 @@
-import { robotConfig, servoGroups } from './robotConfig.js';
+import { robotConfig, servoGroups, servoPanelOrder } from './robotConfig.js';
 import { poses, poseOptions } from './poses.js';
 
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
@@ -24,9 +24,8 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     poseButtons.set(option.id, button);
   }
   container.replaceChildren();
-  const gridOrder = ['LFD', 'LFU', 'RFU', 'RFD', 'LMD', 'LMU', 'RMU', 'RMD', 'LBD', 'LBU', 'RBU', 'RBD'].filter(name => Object.hasOwn(robotConfig, name));
   const labelForServo = Object.fromEntries(servoGroups.flatMap(group => [['U', '上'], ['D', '下']].map(([suffix, label]) => [`${group.name}${suffix}`, `${group.label}${label}`])));
-  for (const name of gridOrder) {
+  for (const name of servoPanelOrder) {
       const labelText = labelForServo[name];
       const config = robotConfig[name];
       const row = document.createElement('div');
@@ -60,19 +59,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       thumbLabel.className = 'servo-slider-thumb-label';
       thumbLabel.setAttribute('aria-hidden', 'true');
       sliderTrack.append(slider, thumbLabel);
-      const output = document.createElement('output');
-      output.id = `${name.toLowerCase()}-angle-value`;
-      output.htmlFor = slider.id;
-      output.value = `${config.home}°`;
-      output.title = '电机目标角度';
-      const angleReadout = document.createElement('span');
-      angleReadout.className = 'servo-angle-readout';
-      angleReadout.setAttribute('aria-label', '目标角度 / 实际角度');
-      const actual = document.createElement('span');
-      actual.className = 'servo-actual';
-      actual.id = `${name.toLowerCase()}-actual`;
-      actual.textContent = ' / —';
-      angleReadout.append(output, actual);
       const linkControls = document.createElement('div');
       linkControls.className = 'servo-link-controls';
       for (const mode of ['sync', 'mirror']) {
@@ -86,12 +72,21 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
         linkButton.setAttribute('aria-label', `${labelText} ${linkButton.textContent}`);
         linkControls.appendChild(linkButton);
       }
+      const resetAngle = document.createElement('button');
+      resetAngle.type = 'button';
+      resetAngle.className = 'servo-reset-angle-button';
+      resetAngle.dataset.servo = name;
+      resetAngle.textContent = '复位';
+      resetAngle.title = '当前舵机复位到 90°';
+      resetAngle.setAttribute('aria-label', `${labelText}(${name})复位到 90 度`);
+      resetAngle.disabled = true;
+      linkControls.appendChild(resetAngle);
       const nameLine = document.createElement('div');
       nameLine.className = 'servo-name-line';
       nameLine.append(label, resetOne, linkControls);
-      row.append(nameLine, sliderTrack, angleReadout);
+      row.append(nameLine, sliderTrack);
       container.appendChild(row);
-      rows.set(name, { slider, output, actual, thumbLabel });
+      rows.set(name, { slider, thumbLabel });
   }
   const linkModes = new Map();
   function pairedServo(name) {
@@ -132,7 +127,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     updateLinkButtons();
   }
   function onResetOne(event) {
-    const button = event.target.closest('.servo-reset-button');
+    const button = event.target.closest('.servo-reset-button, .servo-reset-angle-button');
     if (!button || !controller || !editable) return;
     const { servo: name } = button.dataset;
     try {
@@ -140,7 +135,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       showAngle(name, controller.setServoAngle(name, 90));
       const pair = pairedServo(name);
       const mode = linkModes.get(name);
-      if (mode) {
+      if (mode && button.matches('.servo-reset-button')) {
         const pairAngle = mode === 'sync' ? 90 : 90;
         showAngle(pair, controller.setServoAngle(pair, pairAngle));
       }
@@ -154,11 +149,10 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     }
   }
   function showAngle(name, angle) {
-    const { slider, output, thumbLabel } = rows.get(name);
+    const { slider, thumbLabel } = rows.get(name);
     slider.value = String(angle);
     const displayAngle = Number(angle.toFixed(1));
     const offset = Math.round(displayAngle - 90);
-    output.value = `${displayAngle}° (${offset})`;
     thumbLabel.innerHTML = `<span>${displayAngle}°</span><span>${offset}</span>`;
     const range = Number(slider.max) - Number(slider.min);
     const progress = range ? Math.max(0, Math.min(1, (displayAngle - Number(slider.min)) / range)) : 0;
@@ -211,7 +205,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
         showAngle(pair, controller.setServoAngle(pair, pairAngle));
       }
       markPose();
-      status.textContent = `自定义姿态 · ${name}：${rows.get(name).output.value}`;
+      status.textContent = `自定义姿态 · ${name}：${Number(angle.toFixed(1))}°`;
       onPoseEdit();
     } catch (error) {
       fail('关节控制失败，请查看控制台。');
@@ -258,7 +252,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       editable = Boolean(value);
       const controlsEnabled = Boolean(controller) && editable;
       rows.forEach(({ slider }) => { slider.disabled = !controlsEnabled; });
-      container.querySelectorAll('.servo-reset-button, .servo-link-button').forEach((button) => {
+      container.querySelectorAll('.servo-reset-button, .servo-reset-angle-button, .servo-link-button').forEach((button) => {
         button.disabled = !controlsEnabled;
       });
     },
@@ -267,16 +261,6 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       markPose();
     },
     fail,
-    syncActualAngles(angles) {
-      for (const [name, angle] of Object.entries(angles)) {
-        const row = rows.get(name);
-        if (row) {
-          const displayAngle = Number(angle.toFixed(1));
-          const offset = Math.round(displayAngle - 90);
-          row.actual.textContent = ` / ${displayAngle}° (${offset})`;
-        }
-      }
-    },
     dispose() {
       container.removeEventListener('input', onInput);
       container.removeEventListener('change', onPoseEditEnd);
