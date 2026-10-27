@@ -47,11 +47,18 @@ collisionButton.addEventListener('click', toggleColliders);
 let servoPanel = null;
 let bodyPosePanel = null;
 let poseEditable = false;
+let currentFrameMode = 'servo';
 const timelinePanel = createTimelinePanel({
   onEditModeChange: (editable) => {
     poseEditable = editable;
-    servoPanel?.setEditable(editable);
-    bodyPosePanel?.setEditable(editable);
+    servoPanel?.setEditable(editable && currentFrameMode === 'servo');
+    bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
+  },
+  onFrameEditState: ({ editable, frame }) => {
+    currentFrameMode = frame?.editMode ?? 'servo';
+    servoPanel?.setEditable(editable && currentFrameMode === 'servo');
+    bodyPosePanel?.syncFrame(frame);
+    bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
   },
   onTemporaryActionActivate: () => {
     servoPanel?.clearPoseSelection();
@@ -190,13 +197,13 @@ if (activeRobot.id === 'quad') {
   bodyPosePanel = createBodyPosePanel({
     camera, controls, canvas: renderer.domElement, modelRoot,
     onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
-    onPose: (angles) => {
+    onPose: (angles, bodyPose) => {
       servoPanel.syncAngles(angles, '身体姿态编辑 · 舵机目标角度');
-      timelinePanel.poseEdited();
+      timelinePanel.poseEdited(bodyPose);
     },
     onEditEnd: () => timelinePanel.endPoseEdit(),
   });
-  bodyPosePanel.setEditable(poseEditable);
+  bodyPosePanel.setEditable(poseEditable && currentFrameMode === 'body');
 }
 let jointsReady = false;
 let disposed = false;
@@ -404,7 +411,6 @@ renderer.setAnimationLoop((now) => {
   });
   if (physics) {
     const p = simulation.getBodyPosition();
-    bodyPosePanel?.observeAngles(simulation.controller.getServoAngles());
     if (previousBodyPosition && !bodyPosePanel?.isDragging) {
       const delta = new THREE.Vector3(p.x - previousBodyPosition.x, 0, p.z - previousBodyPosition.z);
       camera.position.add(delta); controls.target.add(delta);

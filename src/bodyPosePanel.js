@@ -25,7 +25,7 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   const xyDot = element.querySelector('.body-pose-xy-dot');
   let padPointer = null;
   const rows = new Map(), values = { x: 0, y: 0, r: 0 };
-  let controller = null, editable = false, savedView = null, drag = null, lastPose = null;
+  let controller = null, editable = false, savedView = null, drag = null;
   const abort = new AbortController();
   const listen = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: abort.signal });
   for (const [key, limit, unit] of [['x', 30, 'mm'], ['y', 30, 'mm'], ['r', 25, '°']]) {
@@ -69,11 +69,12 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   }
   function apply() {
     if (!controller || !editable) return;
+    const requested = { ...values };
     onBeforeEdit();
+    Object.assign(values, requested);
     const result = solveBodyPose(values);
     controller.applyPose(result.pose);
-    lastPose = result.pose;
-    onPose(result.pose);
+    onPose(result.pose, { ...values });
     status.textContent = `${result.maxError > 1 ? '近似姿态' : '目标姿态'} · 最大脚端误差 ${result.maxError.toFixed(2)} mm。保存仍为舵机角度。`;
     refresh();
   }
@@ -182,11 +183,11 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   refresh();
   return {
     get isDragging() { return Boolean(drag); },
-    observeAngles(angles) {
-      if (lastPose && Object.keys(lastPose).some(name => Math.abs(lastPose[name] - angles[name]) > 1e-6)) {
-        lastPose = null;
-        status.textContent = '舵机已由其他操作修改；再次调整 X/Y/R 将按固定基准重新计算。';
-      }
+    syncFrame(frame) {
+      const body = frame?.editMode === 'body';
+      Object.assign(values, body ? frame.bodyPose : { x: 0, y: 0, r: 0 });
+      status.textContent = body ? '已恢复此帧保存的 X/Y/R；调整后应用修改。' : '当前为原始角度帧；切换为身体姿态帧后可编辑。';
+      refresh();
     },
     connect(value) { controller = value; refresh(); },
     setEditable(value) { editable = value; if (!editable) { endDrag(); endPadDrag(); } refresh(); },

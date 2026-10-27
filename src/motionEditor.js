@@ -1,3 +1,5 @@
+import { frameMetadata, newFrameId, zeroBodyPose } from './frameMetadata.js';
+import { bodyBasePose } from './bodyIK.js';
 // 编辑状态与 DOM 分离：当前帧的手动修改、一次手势一次撤销，以及不覆盖已有帧的编辑操作。
 const clone = (value) => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -22,7 +24,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
   function dirty(value = draft) {
     if (!value) return false;
     const base = baseline(value);
-    return !base || base.time !== value.time || base.name !== value.name || !same(base.servos, value.servos);
+    return !base || base.time !== value.time || base.name !== value.name || !same(base.servos, value.servos) || base.editMode !== value.editMode || !same(base.bodyPose, value.bodyPose);
   }
   function snapshot() {
     return { action: JSON.parse(timeline.exportJSON()), time: timeline.getState().time,
@@ -62,8 +64,8 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     endGesture();
     const frame = select ? frameAt(time) : null;
     timeline.seek(time, { allowBeyondEnd: true });
-    const base = frame ?? { time, name: '', servos: timeline.getCurrentPose() };
-    const next = { sourceTime: frame?.time ?? null, anchorTime: time, time, name: base.name,
+    const base = frame ?? { ...frameMetadata(), time, name: '', servos: timeline.getCurrentPose() };
+    const next = { ...frameMetadata(base), sourceTime: frame?.time ?? null, anchorTime: time, time, name: base.name,
       servos: clone(base.servos), base: clone(base) };
     draft = next;
     timeline.previewPose(draft.servos);
@@ -73,10 +75,10 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     if (!Number.isSafeInteger(time) || time < 0) throw new Error('请输入非负整数时间，单位为毫秒');
     if (time !== except && frameAt(time)) throw new Error(`${time}ms 已有关键帧，请移动播放头或修改目标时间；已有帧未被覆盖。`);
   }
-  function insert(time, pose = timeline.getCurrentPose(), name = draft?.name ?? '') {
+  function insert(time, pose = timeline.getCurrentPose(), name = draft?.name ?? '', metadata = draft) {
     requireVacant(time);
     transact(() => {
-      timeline.addKeyframe(time, pose, name);
+      timeline.addKeyframe(time, pose, name, { metadata: { ...frameMetadata(metadata ?? {}), id: newFrameId() } });
       navigate(time);
     });
   }
@@ -86,7 +88,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     transact(() => {
       const next = clone(draft);
       draft = null;
-      timeline.updateKeyframe(next.sourceTime, next.time, next.servos, next.name);
+      timeline.updateKeyframe(next.sourceTime, next.time, next.servos, next.name, { metadata: next });
       navigate(next.time);
     });
   }
@@ -105,7 +107,11 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     }
     beginGesture();
   }
-  function poseEdited() {
+  function poseEdited(bodyPose) {
+    if (bodyPose) {
+      if (draft.editMode !== 'body') throw new Error('请先切换为身体姿态帧');
+      draft.bodyPose = frameMetadata({ ...draft, bodyPose }).bodyPose;
+    } else if (draft.editMode === 'body') throw new Error('身体姿态帧不能直接修改舵机');
     draft.servos = timeline.getCurrentPose();
     onChange();
   }
@@ -117,7 +123,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     transact(() => {
       const editing = draft?.sourceTime === from ? clone(draft) : null;
       if (duplicate) {
-        timeline.addKeyframe(to, editing?.servos ?? saved.servos, editing?.name ?? saved.name, { preserveTime: preservePlayhead });
+        timeline.addKeyframe(to, editing?.servos ?? saved.servos, editing?.name ?? saved.name, { preserveTime: preservePlayhead, metadata: { ...frameMetadata(editing ?? saved), id: newFrameId() } });
       } else {
         draft = null;
         timeline.updateKeyframe(from, to, saved.servos, saved.name, { preserveTime: preservePlayhead });
@@ -130,7 +136,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       const selected = duplicate ? null : editing;
       if (preservePlayhead) {
         const frame = frameAt(to);
-        draft = clone(selected ?? { sourceTime: to, anchorTime: to, time: to,
+        draft = clone(selected ?? { ...frameMetadata(frame), sourceTime: to, anchorTime: to, time: to,
           name: frame.name, servos: frame.servos, base: frame });
       } else {
         navigate(to);
@@ -147,6 +153,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     if (!draft || draft.sourceTime === null) throw new Error('请先选择要保存数组的关键帧');
     const frame = frameAt(draft.sourceTime);
     if (!frame) throw new Error('所选关键帧已不存在，请重新选择');
+    if (draft.editMode === 'body') throw new Error('身体姿态帧不能直接修改舵机');
     const next = clone(servos);
     transact(() => {
       timeline.updateKeyframe(frame.time, frame.time, next, frame.name);
@@ -156,6 +163,31 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     });
   }
   return {
+    setFrameMode(mode) {
+      if (!['servo', 'body'].includes(mode)) throw new Error('关键帧编辑类型无效');
+      if (!draft) navigate(Math.round(timeline.getState().time));
+      if (draft.editMode === mode) return;
+      transact(() => {
+        const next = { ...draft, editMode: mode, bodyPose: zeroBodyPose(),
+          servos: mode === 'body' ? { ...bodyBasePose } : clone(draft.servos) };
+        if (next.sourceTime !== null) {
+          const saved = frameAt(next.sourceTime);
+          timeline.updateKeyframe(saved.time, saved.time, next.servos, saved.name, { metadata: next });
+        }
+        draft = next;
+        timeline.previewPose(draft.servos);
+      });
+    },
+    resetBodyFrame() {
+      if (draft?.editMode !== 'body' || draft.sourceTime === null) throw new Error('请先选择身体姿态帧');
+      transact(() => {
+        const saved = frameAt(draft.sourceTime);
+        const next = { ...draft, bodyPose: zeroBodyPose(), servos: { ...bodyBasePose } };
+        timeline.updateKeyframe(saved.time, saved.time, next.servos, saved.name, { metadata: next });
+        draft = next;
+        timeline.previewPose(draft.servos);
+      });
+    },
     getState, navigate, beginGesture, endGesture, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose,
     revert() {
       if (!draft) return;
@@ -177,12 +209,12 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     },
     copy() {
       if (draft?.sourceTime === null || !draft) throw new Error('请先选择要复制的关键帧');
-      clipboard = { servos: clone(draft.servos), name: draft.name };
+      clipboard = { ...frameMetadata(draft), servos: clone(draft.servos), name: draft.name };
       onChange();
     },
     paste() {
       if (!clipboard) throw new Error('请先复制关键帧');
-      insert(Math.round(timeline.getState().time), clipboard.servos, clipboard.name);
+      insert(Math.round(timeline.getState().time), clipboard.servos, clipboard.name, clipboard);
     },
     undo() {
       endGesture();

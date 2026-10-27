@@ -1,3 +1,4 @@
+import { frameMetadata, newFrameId } from './frameMetadata.js';
 import { activeRobot, validateMotionRobot } from './robotProfile.js';
 import { robotConfig } from './robotConfig.js';
 import { angleSpace, legacyPoseToLogical } from './angleConvention.js';
@@ -8,6 +9,7 @@ export function validateKeyframes(input, config = robotConfig) {
   if (!Array.isArray(input)) throw new Error('关键帧必须是数组');
   const names = Object.keys(config);
   const times = new Set();
+  const ids = new Set();
   const frames = input.map((frame) => {
     if (!frame || !Number.isSafeInteger(frame.time) || frame.time < 0) {
       throw new Error('关键帧时间必须是非负整数毫秒');
@@ -28,7 +30,11 @@ export function validateKeyframes(input, config = robotConfig) {
       }
     }
     if (frame.name !== undefined && typeof frame.name !== 'string') throw new Error('关键帧名称必须是文本');
-    return { name: frame.name?.trim() ?? '', time: frame.time, servos: Object.fromEntries(names.map((name) => [name, servos[name]])) };
+    const metadata = frameMetadata(frame);
+    if (metadata.editMode === 'body' && activeRobot.id !== 'quad') throw new Error('身体姿态帧仅适用于四足');
+    if (ids.has(metadata.id)) throw new Error('关键帧 UUID 重复');
+    ids.add(metadata.id);
+    return { ...metadata, name: frame.name?.trim() ?? '', time: frame.time, servos: Object.fromEntries(names.map((name) => [name, servos[name]])) };
   });
   return frames.sort((a, b) => a.time - b.time);
 }
@@ -50,6 +56,7 @@ export function sampleKeyframes(frames, time) {
 
 export function createTimeline(controller, { onChange = () => {}, onPose = () => {}, onRootMotion = () => {}, onBeforeApply = () => {} } = {}) {
   let keyframes = [];
+  let actionId = newFrameId();
   let time = 0;
   let status = 'stopped';
   let loop = false;
@@ -61,8 +68,8 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
   const duration = () => keyframes.at(-1)?.time ?? 0;
 
   function getState() {
-    return { time, duration: duration(), status, loop, speed, cycles, name: actionName, rootMotion: rootMotion ? { ...rootMotion } : null,
-      description, keyframes: keyframes.map((frame) => ({ name: frame.name ?? '', time: frame.time, servos: { ...frame.servos } })),
+    return { id: actionId, time, duration: duration(), status, loop, speed, cycles, name: actionName, rootMotion: rootMotion ? { ...rootMotion } : null,
+      description, keyframes: structuredClone(keyframes),
     };
   }
   function emit(reason) { onChange(getState(), reason); }
@@ -84,9 +91,9 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     status = 'paused';
     emit('pause');
   }
-  function addKeyframe(at, servos = controller.getServoAngles(), frameName = '', { preserveTime = false } = {}) {
+  function addKeyframe(at, servos = controller.getServoAngles(), frameName = '', { preserveTime = false, metadata } = {}) {
     const existing = keyframes.find((item) => item.time === at);
-    const frame = validateKeyframes([{ ...(frameName ? { name: frameName } : existing?.name ? { name: existing.name } : {}), time: at, servos }])[0];
+    const frame = validateKeyframes([{ ...frameMetadata(metadata ?? existing), ...(frameName ? { name: frameName } : existing?.name ? { name: existing.name } : {}), time: at, servos }])[0];
     // 深拷贝快照；之后拖动滑块不会改变已经记录的关键帧。
     keyframes = [...keyframes.filter((item) => item.time !== at), frame].sort((a, b) => a.time - b.time);
     if (!preserveTime) time = at;
@@ -95,13 +102,14 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     applyCurrentPose();
     emit('frames');
   }
-  function updateKeyframe(fromTime, toTime, servos = controller.getServoAngles(), frameName, { preserveTime = false } = {}) {
+  function updateKeyframe(fromTime, toTime, servos = controller.getServoAngles(), frameName, { preserveTime = false, metadata } = {}) {
     const existing = keyframes.find((item) => item.time === fromTime);
     if (!existing) throw new Error(`找不到 ${fromTime}ms 的原关键帧`);
     if (toTime !== fromTime && keyframes.some((item) => item.time === toTime)) {
       throw new Error(`${toTime}ms 已存在关键帧，请选择其他目标时间`);
     }
     const frame = validateKeyframes([{
+      ...frameMetadata(metadata ?? existing), id: existing.id,
       name: frameName ?? existing.name ?? '',
       time: toTime,
       servos,
@@ -121,8 +129,9 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     applyCurrentPose();
     emit('frames');
   }
-  function replaceAction({ keyframes: frames, rootMotion: movement = null, name = actionName, description: actionDescription = '' }) {
+  function replaceAction({ id = newFrameId(), keyframes: frames, rootMotion: movement = null, name = actionName, description: actionDescription = '' }) {
     const validated = validateKeyframes(frames);
+    if (typeof id !== 'string' || !id.trim()) throw new Error('动作 UUID 无效');
     if (typeof name !== 'string' || !name.trim()) throw new Error('动作名称必须是非空文本');
     if (typeof actionDescription !== 'string') throw new Error('动作说明必须是文本');
     if (movement !== null && (!movement || typeof movement !== 'object'
@@ -134,6 +143,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     }
     // 全部校验通过后才替换，载入坏文件不会丢失已有动作。
     keyframes = validated;
+    actionId = id;
     actionName = name.trim();
     description = actionDescription;
     rootMotion = movement ? { distancePerCycle: movement.distancePerCycle, turnPerCycle: movement.turnPerCycle,
@@ -216,7 +226,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
     emit('tick');
   }
   function exportJSON() {
-    return JSON.stringify({ type: 'keyframes', robot: activeRobot.id, name: actionName, description, keyframes: getState().keyframes,
+    return JSON.stringify({ id: actionId, type: 'keyframes', robot: activeRobot.id, name: actionName, description, keyframes: getState().keyframes,
       ...(rootMotion ? { rootMotion: { ...rootMotion } } : {}),
     }, null, 2);
   }
@@ -242,7 +252,7 @@ export function createTimeline(controller, { onChange = () => {}, onPose = () =>
       try { validateKeyframes(converted); }
       catch (error) { throw new Error(`旧动作换算到新版趴下零位后超出范围，请调整角度：${error.message}`); }
     }
-    replaceAction({ keyframes: converted,
+    replaceAction({ id: data.id, keyframes: converted,
     rootMotion: data.rootMotion ?? null,
     name: data.name ?? '未命名动作', description: data.description ?? '' });
   }
