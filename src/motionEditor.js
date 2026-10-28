@@ -92,6 +92,27 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       navigate(next.time);
     });
   }
+  // 将编辑手势和写回合并为一条撤销记录；校验失败时保留草稿。
+  function finishEdit(autoSave = false) {
+    if (!autoSave || !draft || draft.sourceTime === null || !dirty()) {
+      endGesture();
+      return false;
+    }
+    requireVacant(draft.time, draft.sourceTime);
+    const before = gesture ?? snapshot();
+    const next = clone(draft);
+    gesture = null;
+    try {
+      timeline.updateKeyframe(next.sourceTime, next.time, next.servos, next.name, { metadata: next });
+      navigate(next.time);
+    } catch (error) {
+      gesture = before;
+      throw error;
+    }
+    remember(before);
+    onChange();
+    return true;
+  }
   function setDraft(field, value) {
     if (!draft) navigate(Math.round(timeline.getState().time));
     beginGesture();
@@ -188,7 +209,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
         timeline.previewPose(draft.servos);
       });
     },
-    getState, navigate, beginGesture, endGesture, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose,
+    getState, navigate, beginGesture, endGesture, finishEdit, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose,
     revert() {
       if (!draft) return;
       transact(() => {

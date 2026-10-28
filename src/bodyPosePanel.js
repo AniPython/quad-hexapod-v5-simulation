@@ -49,12 +49,13 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
         values[key] = Math.max(-limit, Math.min(limit, input.valueAsNumber));
         apply();
       });
-      listen(input, 'change', () => { refresh(); onEditEnd(); });
+      listen(input, input === number ? 'blur' : 'change', () => { refresh(); onEditEnd(); });
     }
   }
   function refresh() {
     for (const [key, { range, number, label, reset, limit, unit }] of rows) {
-      range.value = number.value = String(Number(values[key].toFixed(1)));
+      range.value = String(Number(values[key].toFixed(1)));
+      if (document.activeElement !== number) number.value = range.value;
       label.firstElementChild.textContent = `${Number(values[key].toFixed(1))} ${unit}`;
       const t = (values[key] + limit) / (2 * limit);
       label.style.left = `calc(${t * 100}% + var(--servo-thumb-width) * ${0.5 - t})`;
@@ -186,7 +187,7 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     syncFrame(frame) {
       const body = frame?.editMode === 'body';
       Object.assign(values, body ? frame.bodyPose : { x: 0, y: 0, r: 0 });
-      status.textContent = body ? '已恢复此帧保存的 X/Y/R；调整后应用修改。' : '当前为原始角度帧；切换为身体姿态帧后可编辑。';
+      status.textContent = body ? '已恢复此帧的 X/Y/R；编辑结束后按自动保存设置写入。' : '当前为原始角度帧；切换为身体姿态帧后可编辑。';
       refresh();
     },
     connect(value) { controller = value; refresh(); },

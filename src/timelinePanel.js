@@ -11,6 +11,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const panel = document.querySelector('#timeline-panel');
   const draftTime = panel.querySelector('#keyframe-time');
   const draftName = panel.querySelector('#keyframe-name');
+  const autoSave = panel.querySelector('#keyframe-auto-save');
   const update = panel.querySelector('#update-keyframe');
   const add = panel.querySelector('#add-keyframe');
   const remove = panel.querySelector('#remove-keyframe');
@@ -448,14 +449,22 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   });
   const resizeObserver = new ResizeObserver(() => render());
   resizeObserver.observe(viewport);
+  function finishEdit() {
+    if (!editable || !editor) return;
+    action(() => {
+      if (editor.finishEdit(autoSave.checked)) showMessage('已自动保存当前关键帧修改，可撤销。');
+    });
+  }
+  listen(autoSave, 'change', finishEdit);
+  for (const input of [draftTime, draftName]) listen(input, 'blur', finishEdit);
   listen(draftTime, 'input', () => action(() => editor.setDraft('time', draftTime.value.trim() ? Number(draftTime.value) : null)));
   listen(draftName, 'input', () => action(() => editor.setDraft('name', draftName.value)));
-  for (const input of [draftTime, draftName, nameInput, descriptionInput]) listen(input, 'change', () => editor?.endGesture());
-  listen(descriptionInput, 'input', () => action(() => editor.setMetadata('description', descriptionInput.value)));
-  listen(nameInput, 'input', () => {
+  for (const input of [nameInput, descriptionInput]) listen(input, 'focusout', () => editor?.endGesture());
+  listen(descriptionInput, 'blur', () => action(() => editor.setMetadata('description', descriptionInput.value)));
+  listen(nameInput, 'blur', () => {
     if (nameInput.value.trim()) action(() => editor.setMetadata('name', nameInput.value));
   });
-  listen(nameInput, 'change', () => {
+  listen(nameInput, 'blur', () => {
     if (!nameInput.value.trim()) {
       nameInput.value = timeline?.getState().name ?? '';
       showMessage('动作名称不能为空。', 'warning');
@@ -555,6 +564,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       frameArrayStatus.textContent = error.message;
     }
   });
+  listen(frameArrayInput, 'blur', (event) => {
+    if ([frameArrayCancel, frameArrayClose, frameArraySave].includes(event.relatedTarget)) return;
+    if (autoSave.checked && !frameArrayPanel.hidden && !frameArrayInput.readOnly) frameArraySave.click();
+  });
   listen(frameArrayInput, 'input', () => {
     frameArrayInput.removeAttribute('aria-invalid');
     frameArrayStatus.classList.remove('warning');
@@ -577,7 +590,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (!button) return;
     editor.navigate(Number(button.dataset.time));
     showMessage(editable
-      ? '已选中此帧。调整姿态后点击“应用修改”写入关键帧。'
+      ? (autoSave.checked ? '已选中此帧，编辑结束后自动保存修改。' : '已选中此帧。调整姿态后点击“应用修改”写入关键帧。')
       : '只读预览此帧；切换到“编辑”后可修改姿态并更新关键帧。');
   }));
   listen(scrub, 'input', () => action(() => {
@@ -784,13 +797,14 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     captureDraft() {
       editor?.endGesture();
       return { editable, activeTemporaryAction, editor: editor?.capture(),
-        scrollLeft: viewport.scrollLeft, snap: snap.checked, step: step.value };
+        scrollLeft: viewport.scrollLeft, autoSave: autoSave.checked, snap: snap.checked, step: step.value };
     },
     restoreDraft(draft) {
       if (!draft) return;
       activeTemporaryAction = Boolean(draft.activeTemporaryAction);
       setEditMode(Boolean(draft.editable));
       if (draft.editor) editor.restore(draft.editor);
+      autoSave.checked = draft.autoSave ?? true;
       snap.checked = draft.snap ?? true;
       step.value = draft.step ?? '100';
       syncMetadataFromTimeline();
@@ -817,7 +831,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     render, refreshSample, fail, setEditMode, deactivateTemporaryAction,
     beforePoseEdit() { if (editable) editor?.beforePoseEdit(); },
     poseEdited(bodyPose) { if (editable) editor?.poseEdited(bodyPose); },
-    endPoseEdit() { if (editable) editor?.endGesture(); },
+    endPoseEdit: finishEdit,
     dispose() {
       closeFrameArray();
       editor?.endGesture();

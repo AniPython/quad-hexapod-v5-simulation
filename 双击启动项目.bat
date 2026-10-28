@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
@@ -19,6 +20,6 @@ if not exist "node_modules\vite\bin\vite.js" (
     )
 )
 
-start "机器人仿真" cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$url='http://127.0.0.1:8888/'; for ($i=0; $i -lt 60; $i++) { try { $r=Invoke-WebRequest -Uri $url -TimeoutSec 1; if ($r.StatusCode -eq 200) { Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }; Start-Process $url\""
+start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$url='http://127.0.0.1:8888/'; for ($i=0; $i -lt 60; $i++) { try { $r=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 1; if ($r.StatusCode -eq 200) { Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }; Start-Process $url"
 call npm run dev -- --host 127.0.0.1 --port 8888 --strictPort
 pause

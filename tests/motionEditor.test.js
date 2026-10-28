@@ -275,3 +275,48 @@ test('拖动移动和复制关键帧保留播放头，全程不发出跳转时�
   assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [200, 500, 800]);
   assert.deepEqual(timeline.getState().keyframes.at(-1).servos, pose(80));
 });
+
+
+test('自动保存只在编辑结束写回，整个手势一次撤销并可重做', () => {
+  const { timeline, editor, editPose } = setup();
+  editPose(75, false);
+  editPose(85, false);
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(60));
+  assert.equal(editor.finishEdit(true), true);
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(85));
+  assert.equal(editor.getState().dirty, false);
+  assert.equal(editor.finishEdit(true), false);
+  editor.undo();
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(60));
+  assert.equal(editor.getState().canUndo, false);
+  editor.redo();
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(85));
+});
+
+test('关闭自动保存保留草稿，重新开启写回；无选中帧不自动插入', () => {
+  const { timeline, editor } = setup();
+  editor.setDraft('name', '新帧名');
+  editor.finishEdit(false);
+  assert.equal(timeline.getState().keyframes[0].name, '起点');
+  editor.finishEdit(true);
+  assert.equal(timeline.getState().keyframes[0].name, '新帧名');
+  editor.navigate(250);
+  editor.setDraft('name', '新草稿');
+  assert.equal(editor.finishEdit(true), false);
+  assert.equal(timeline.getState().keyframes.length, 2);
+});
+
+test('自动保存拒绝冲突与非法时间，保留草稿，修正后可保存', () => {
+  const { timeline, editor } = setup();
+  for (const time of [500, null, -1, 1.5]) {
+    editor.setDraft('time', time);
+    assert.throws(() => editor.finishEdit(true));
+    assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [0, 500]);
+    assert.equal(editor.getState().draft.time, time);
+  }
+  editor.setDraft('time', 200);
+  editor.finishEdit(true);
+  assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [200, 500]);
+  editor.undo();
+  assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [0, 500]);
+});
