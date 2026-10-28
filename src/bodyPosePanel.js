@@ -13,9 +13,9 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
       <circle class="body-pose-xy-dot" cx="100" cy="100" r="8"/>
     </svg>
     <div class="body-pose-sliders servo-grid"></div>
-    <p>X 向右 / Y 向前 · mm；R 顺时针 · °<br>相对固定基准的目标值，并非实测身体位置。</p>
+    <p>X 向右 / Y 向前 · mm；R 顺时针 · °<br>相对固定基准的目标值，并非实测身体位置。<br>左键拖动机器人调整 X/Y，拖动空白处旋转场景。</p>
     <button type="button" class="body-pose-zero"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg><span>恢复基准姿态</span></button>
-    <p class="body-pose-status" role="status">切换到时间轴“编辑”，恢复基准后即可尝试；俯视图拖动机器人可调整 X/Y。</p></div>`;
+    <p class="body-pose-status" role="status">切换到时间轴“编辑”，选择身体姿态帧后，拖动机器人可调整 X/Y。</p></div>`;
   document.querySelector('#app').append(element);
   const toggle = element.querySelector('.body-pose-toggle');
   const content = element.querySelector('#body-pose-content');
@@ -25,7 +25,7 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   const xyDot = element.querySelector('.body-pose-xy-dot');
   let padPointer = null;
   const rows = new Map(), values = { x: 0, y: 0, r: 0 };
-  let controller = null, editable = false, savedView = null, drag = null;
+  let controller = null, editable = false, drag = null;
   const abort = new AbortController();
   const listen = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: abort.signal });
   for (const [key, limit, unit] of [['x', 30, 'mm'], ['y', 30, 'mm'], ['r', 25, '°']]) {
@@ -133,19 +133,6 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     toggle.setAttribute('aria-expanded', String(open));
     endDrag();
     endPadDrag();
-    if (open) {
-      savedView = { offset: camera.position.clone().sub(controls.target), up: camera.up.clone(), rotate: controls.enableRotate };
-      const distance = camera.position.distanceTo(controls.target);
-      camera.position.copy(controls.target).add(new Vector3(0, distance, 0));
-      camera.up.set(0, 0, -1);
-      controls.enableRotate = false;
-    } else if (savedView) {
-      camera.position.copy(controls.target).add(savedView.offset);
-      camera.up.copy(savedView.up);
-      controls.enableRotate = savedView.rotate;
-    }
-    camera.lookAt(controls.target);
-    controls.update();
     refresh();
   });
   const ray = new Raycaster(), pointer = new Vector2();
@@ -161,6 +148,7 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
       for (let node = hit.object; node; node = node.parent) if (!node.visible) return false;
       return true;
     });
+    // 空白处交给 OrbitControls；只有命中机器人时才接管左键拖动。
     if (!hit) return;
     const plane = new Plane(new Vector3(0, 1, 0), -hit.point.y);
     drag = { id: event.pointerId, plane, start: hit.point.clone(), values: { ...values } };
