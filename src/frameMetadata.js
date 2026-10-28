@@ -1,4 +1,4 @@
-export const zeroBodyPose = () => ({ x: 0, y: 0, r: 0 });
+export const zeroBodyPose = (z = 45) => ({ x: 0, y: 0, r: 0, z });
 export function newFrameId() {
   if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
   // LAN HTTP previews may lack randomUUID, while getRandomValues remains available.
@@ -15,7 +15,9 @@ export function frameMetadata(frame = {}) {
   const bodyPose = editMode === 'body' ? frame.bodyPose : zeroBodyPose();
   if (!bodyPose || !['x', 'y', 'r'].every(key => Number.isFinite(bodyPose[key])
     && Math.abs(bodyPose[key]) <= (key === 'r' ? 25 : 30))) throw new Error('身体姿态坐标无效');
+  const z = bodyPose.z ?? 45;
+  if (!Number.isFinite(z) || z < 0 || z > 90 || z % 5 !== 0) throw new Error('身体姿态坐标无效：基准高度 Z');
   if (frame.id !== undefined && (typeof frame.id !== 'string' || !frame.id.trim())) throw new Error('关键帧 UUID 无效');
   return { id: frame.id ?? newFrameId(), editMode,
-    bodyPose: { x: bodyPose.x, y: bodyPose.y, r: bodyPose.r } };
+    bodyPose: { x: bodyPose.x, y: bodyPose.y, r: bodyPose.r, z } };
 }

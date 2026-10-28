@@ -1,5 +1,5 @@
 import { frameMetadata, newFrameId, zeroBodyPose } from './frameMetadata.js';
-import { bodyBasePose } from './bodyIK.js';
+import { bodyBasePose, createBodyBasePose } from './bodyIK.js';
 // 编辑状态与 DOM 分离：当前帧的手动修改、一次手势一次撤销，以及不覆盖已有帧的编辑操作。
 const clone = (value) => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -203,7 +203,8 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       if (draft?.editMode !== 'body' || draft.sourceTime === null) throw new Error('请先选择身体姿态帧');
       transact(() => {
         const saved = frameAt(draft.sourceTime);
-        const next = { ...draft, bodyPose: zeroBodyPose(), servos: { ...bodyBasePose } };
+        const z = draft.bodyPose.z ?? 45;
+        const next = { ...draft, bodyPose: zeroBodyPose(z), servos: createBodyBasePose(z) };
         timeline.updateKeyframe(saved.time, saved.time, next.servos, saved.name, { metadata: next });
         draft = next;
         timeline.previewPose(draft.servos);

@@ -345,6 +345,18 @@ canvas {
 .body-pose-panel { display: flex; flex-direction: column; max-height: calc(100% - 24px); position: absolute; top: 12px; left: 12px; z-index: 10; width: min(300px, calc(100% - 24px)); }
 .body-pose-toggle { flex-shrink: 0; align-self: flex-start; padding: 9px 14px; border: 1px solid #d8b4fe; border-radius: 10px; background: #faf5ff; color: #7e22ce; box-shadow: 0 2px 8px #0f172a18; cursor: pointer; }
 #body-pose-content { margin-top: 8px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; box-shadow: 0 4px 16px #0f172a20; min-height: 0; overflow: auto; }
+.body-pose-panel.is-expanded { top: 0; left: 0; bottom: 0; max-height: none; width: min(300px, 100%); }
+.body-pose-panel.is-expanded #body-pose-content { flex: 1; margin-top: 0; border-radius: 0; }
+.body-pose-toggle[hidden] { display: none; }
+.body-pose-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
+.body-pose-minimize { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #334155; cursor: pointer; }
+.body-pose-minimize svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.body-pose-minimize:hover { background: #e2e8f0; }
+.body-pose-minimize:active { background: #cbd5e1; }
+.body-pose-minimize:focus-visible { outline: 2px solid #9333ea; outline-offset: -2px; }
+#body-pose-content > * { margin: 0; }
+#body-pose-content > * + * { margin-top: 12px; }
+.body-pose-height.servo-grid,
 .body-pose-sliders.servo-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #body-pose-content .servo-slider-track { --servo-thumb-width: 76px; }
 .body-pose-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

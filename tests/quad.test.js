@@ -298,7 +298,7 @@ test('身体姿态帧：类型转换、UUID、复制移动、撤销、保存恢�
   editor.setFrameMode('body');
   assert.equal(editor.getState().draft.editMode, 'body');
   assert.deepEqual(current, bodyBasePose);
-  const xyz = { x: 9.5, y: -6.2, r: 4.1 };
+  const xyz = { x: 9.5, y: -6.2, r: 4.1, z: 30 };
   editor.beforePoseEdit(); current = solveBodyPose(xyz).pose; editor.poseEdited(xyz); editor.endGesture();
   assert.equal(editor.getState().dirty, true);
   editor.apply();
@@ -320,15 +320,16 @@ test('身体姿态帧：类型转换、UUID、复制移动、撤销、保存恢�
   assert.throws(() => editor.saveFramePose(bodyBasePose), /不能直接修改/);
   editor.setFrameMode('servo');
   assert.deepEqual(current, bodyAngles);
-  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0 });
+  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 45 });
   editor.undo();
   assert.equal(editor.getState().draft.editMode, 'body');
   assert.deepEqual(editor.getState().draft.bodyPose, xyz);
   editor.redo(); editor.setFrameMode('body');
   assert.deepEqual(current, bodyBasePose);
-  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0 });
+  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 45 });
   editor.navigate(700); editor.resetBodyFrame();
-  assert.deepEqual(current, bodyBasePose);
+  assert.deepEqual(current, solveBodyPose({ z: 30 }).pose);
+  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 30 });
   editor.undo();
   assert.deepEqual(editor.getState().draft.bodyPose, xyz);
   const json = timeline.exportJSON();
@@ -345,4 +346,24 @@ test('身体姿态帧：类型转换、UUID、复制移动、撤销、保存恢�
   invalid.keyframes[1].bodyPose.x = 31;
   assert.throws(() => timeline.importJSON(JSON.stringify(invalid)), /坐标无效/);
   assert.equal(timeline.exportJSON(), json);
+`));
+
+ test('动态基准高度：全范围、固定上肢、偏移目标和旧帧兼容', () => check(`
+  const { createBodyBasePose, bodyFootPosition, solveBodyPose } = await load('bodyIK');
+  const { frameMetadata } = await load('frameMetadata');
+  assert.equal(frameMetadata({ editMode: 'body', bodyPose: { x: 0, y: 0, r: 0 } }).bodyPose.z, 45);
+  for (let z = 0; z <= 90; z += 5) {
+    const base = createBodyBasePose(z);
+    assert.deepEqual(Object.values(base), [z,90,90,z,z,90,90,z]);
+    assert.deepEqual(solveBodyPose({ z }).pose, base);
+    const result = solveBodyPose({ z, x: 5 });
+    for (const leg of ['LF', 'RF', 'LB', 'RB']) {
+      const expected = bodyFootPosition(leg, base); expected.x -= 0.005;
+      assert.ok(result.targets[leg].distanceTo(expected) < 1e-10);
+    }
+  }
+  for (const z of [-5, 95, 42, NaN]) {
+    assert.throws(() => solveBodyPose({ z }));
+    assert.throws(() => frameMetadata({ editMode: 'body', bodyPose: { x: 0, y: 0, r: 0, z } }));
+  }
 `));
