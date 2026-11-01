@@ -426,3 +426,8 @@ canvas {
 #timeline-panel .keyframe-marker[data-edit-mode="foot"][aria-pressed="true"] { background: #ccfbf1; box-shadow: inset 0 0 0 1px #99f6e4; }
 #timeline-panel .keyframe-marker[data-edit-mode="foot"][aria-pressed="true"]::before { background: #0d9488; border-color: #0f766e; }
 #timeline-panel select.frame-type-switch { padding: 5px 10px; }
+
+#foot-pose-content .servo-slider-track { --servo-thumb-width: 76px; }
+#foot-pose-content .servo-slider-track input:not(:disabled) + .servo-slider-thumb-label { background: #0d9488; border-color: #0f766e; }
+#foot-pose-content .servo-slider-track input:not(:disabled)::-webkit-slider-runnable-track { background: #ccfbf1; border-color: #99f6e4; }
+#foot-pose-content .servo-slider-track input:not(:disabled)::-moz-range-track { background: #ccfbf1; border-color: #99f6e4; }
