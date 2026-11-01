@@ -340,7 +340,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const bodyMode = draft?.editMode === 'body';
     frameMode.setAttribute('aria-checked', String(bodyMode));
     frameMode.disabled = !editable || !draft || status === 'playing';
-    resetFrame.title = bodyMode ? '恢复身体姿态基准，X/Y/R 归零' : '将所选帧的全部舵机复位到 90°';
+    resetFrame.title = bodyMode ? '恢复身体姿态基准，X/Y/RX/RY/RZ 归零' : '将所选帧的全部舵机复位到 90°';
     onFrameEditState({ editable: editable && status !== 'playing', frame: draft });
   }
   function action(fn) {
@@ -499,7 +499,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     pendingFrameMode = { id: draft.id, from: draft.editMode, to: bodyMode ? 'servo' : 'body' };
     frameModeConfirm.querySelector('p').firstElementChild.textContent = bodyMode
       ? '切换到"原始角度"帧后\n不可以无损恢复到"身体姿态"帧'
-      : '切换为"身体姿态"帧将丢弃当前帧的舵机角度，恢复基准 [30, 90, 90, 30, 30, 90, 90, 30]，X/Y/R 归零。';
+      : '切换为"身体姿态"帧将丢弃当前帧的舵机角度，恢复基准 [30, 90, 90, 30, 30, 90, 90, 30]，X/Y/RX/RY/RZ 归零。';
     frameModeConfirm.showModal();
   }));
   listen(frameModeConfirm.querySelector('[data-cancel]'), 'click', () => frameModeConfirm.close());
@@ -518,7 +518,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     closeFrameArray();
     if (editor.getState().draft?.editMode === 'body') {
       editor.resetBodyFrame();
-      showMessage('已恢复当前身体姿态帧的基准，X/Y/R 归零，可撤销。');
+      showMessage('已恢复当前身体姿态帧的基准，X/Y/RX/RY/RZ 归零，可撤销。');
       return;
     }
     editor.saveFramePose(Object.fromEntries(servoPanelOrder.map(name => [name, 90])));

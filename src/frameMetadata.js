@@ -1,4 +1,4 @@
-export const zeroBodyPose = (z = 30) => ({ x: 0, y: 0, r: 0, z });
+export const zeroBodyPose = (z = 30) => ({ x: 0, y: 0, r: 0, z, rx: 0, ry: 0 });
 export function newFrameId() {
   if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
   // LAN HTTP previews may lack randomUUID, while getRandomValues remains available.
@@ -18,7 +18,9 @@ export function frameMetadata(frame = {}) {
   // Legacy body frames without Z were authored against the original 45° baseline.
   const z = bodyPose.z ?? 45;
   if (!Number.isFinite(z) || z < 0 || z > 90 || z % 5 !== 0) throw new Error('身体姿态坐标无效：基准高度 Z');
+  const rx = bodyPose.rx ?? 0, ry = bodyPose.ry ?? 0;
+  if (![rx, ry].every(value => Number.isFinite(value) && Math.abs(value) <= 25)) throw new Error('身体姿态坐标无效：RX/RY');
   if (frame.id !== undefined && (typeof frame.id !== 'string' || !frame.id.trim())) throw new Error('关键帧 UUID 无效');
   return { id: frame.id ?? newFrameId(), editMode,
-    bodyPose: { x: bodyPose.x, y: bodyPose.y, r: bodyPose.r, z } };
+    bodyPose: { x: bodyPose.x, y: bodyPose.y, r: bodyPose.r, z, rx, ry } };
 }

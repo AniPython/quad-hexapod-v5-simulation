@@ -27,15 +27,21 @@ export function bodyFootPosition(leg, pose) {
 
 // X right, Y forward (scene -Z), R clockwise as seen from above.
 // Two joints per leg cannot satisfy arbitrary 3D foot targets: report residuals.
-export function solveBodyPose({ x = 0, y = 0, r = 0, z = 30 } = {}) {
-  if (![x, y, r].every(Number.isFinite)) throw new TypeError('身体坐标必须是有限数值');
+export function solveBodyPose({ x = 0, y = 0, r = 0, z = 30, rx = 0, ry = 0 } = {}) {
+  if (![x, y, r, rx, ry].every(Number.isFinite)) throw new TypeError('身体坐标必须是有限数值');
   const basePose = createBodyBasePose(z);
   const pose = { ...basePose };
+  // Body axes: X = scene +X, Y = scene -Z, Z = scene +Y.
+  // Fixed-axis RX, then RY, then clockwise RZ; transform feet by the inverse.
+  const orientation = new Quaternion().setFromAxisAngle(up, -MathUtils.degToRad(r))
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, -1), MathUtils.degToRad(ry)))
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(rx)));
+  const inverseOrientation = orientation.invert();
   const targets = {};
   let maxError = 0;
   for (const { name: leg } of quad.legAssemblies) {
     const target = bodyFootPosition(leg, basePose)
-      .sub(new Vector3(x / 1000, 0, -y / 1000)).applyAxisAngle(up, MathUtils.degToRad(r));
+      .sub(new Vector3(x / 1000, 0, -y / 1000)).applyQuaternion(inverseOrientation);
     targets[leg] = target;
     const names = [`${leg}U`, `${leg}D`];
     for (let iteration = 0; iteration < 40; iteration++) {

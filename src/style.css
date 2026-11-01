@@ -357,7 +357,6 @@ canvas {
 .body-pose-minimize:focus-visible { outline: 2px solid #9333ea; outline-offset: -2px; }
 #body-pose-content > * { margin: 0; }
 #body-pose-content > * + * { margin-top: 12px; }
-.body-pose-height.servo-grid,
 .body-pose-sliders.servo-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #body-pose-content .servo-slider-track { --servo-thumb-width: 76px; }
 .body-pose-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
