@@ -30,6 +30,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const content = panel.querySelector('#timeline-content');
   const snap = panel.querySelector('#timeline-snap');
   const step = panel.querySelector('#timeline-step');
+  const fixedInterval = panel.querySelector('#timeline-fixed-interval');
+  const applyInterval = panel.querySelector('#timeline-apply-interval');
   const position = panel.querySelector('#timeline-position');
   const seekTime = panel.querySelector('#timeline-seek-time');
   const undo = panel.querySelector('#timeline-undo');
@@ -326,6 +328,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     revert.disabled = !editable || !edit?.dirty;
     undo.disabled = !editable || !edit?.canUndo;
     redo.disabled = !editable || !edit?.canRedo;
+    fixedInterval.disabled = !editable;
+    applyInterval.disabled = !editable || keyframes.length < 2;
     copy.disabled = !sourceExists;
     paste.disabled = !editable || !edit?.hasClipboard;
     frameArrayOpen.disabled = !sourceExists;
@@ -481,6 +485,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   }));
   listen(revert, 'click', () => action(() => { editor.revert(); showMessage('已还原当前修改，可撤销。'); }));
   listen(undo, 'click', () => action(() => editor.undo()));
+  listen(applyInterval, 'click', () => action(() => {
+    editor.setFixedInterval(Number(fixedInterval.value));
+    showMessage(`已将相邻帧间隔设为 ${Number(fixedInterval.value)}ms，第一帧时间保持不变。`);
+  }));
   listen(redo, 'click', () => action(() => editor.redo()));
   listen(copy, 'click', () => action(() => { editor.copy(); showMessage('已复制所选帧姿态，可在播放头处粘贴。'); }));
   listen(paste, 'click', () => action(() => { editor.paste(); showMessage('已在播放头处粘贴关键帧。'); }));
@@ -491,7 +499,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     pendingFrameMode = { id: draft.id, from: draft.editMode, to: bodyMode ? 'servo' : 'body' };
     frameModeConfirm.querySelector('p').firstElementChild.textContent = bodyMode
       ? '切换到"原始角度"帧后\n不可以无损恢复到"身体姿态"帧'
-      : '切换为"身体姿态"帧将丢弃当前帧的舵机角度，恢复基准 [45, 90, 90, 45, 45, 90, 90, 45]，X/Y/R 归零。';
+      : '切换为"身体姿态"帧将丢弃当前帧的舵机角度，恢复基准 [30, 90, 90, 30, 30, 90, 90, 30]，X/Y/R 归零。';
     frameModeConfirm.showModal();
   }));
   listen(frameModeConfirm.querySelector('[data-cancel]'), 'click', () => frameModeConfirm.close());

@@ -2,7 +2,7 @@ import { Vector3, Quaternion, MathUtils } from 'three';
 import { quad } from './robots/quad.js';
 
 export const bodyServoOrder = ['LFD', 'LFU', 'RFU', 'RFD', 'LBD', 'LBU', 'RBU', 'RBD'];
-export function createBodyBasePose(z = 45) {
+export function createBodyBasePose(z = 30) {
   if (!Number.isFinite(z) || z < 0 || z > 90 || z % 5 !== 0) throw new TypeError('基准高度 Z 必须为 0～90 度，步长 5 度');
   return Object.fromEntries(bodyServoOrder.map(name => [name, name.endsWith('D') ? z : 90]));
 }
@@ -27,7 +27,7 @@ export function bodyFootPosition(leg, pose) {
 
 // X right, Y forward (scene -Z), R clockwise as seen from above.
 // Two joints per leg cannot satisfy arbitrary 3D foot targets: report residuals.
-export function solveBodyPose({ x = 0, y = 0, r = 0, z = 45 } = {}) {
+export function solveBodyPose({ x = 0, y = 0, r = 0, z = 30 } = {}) {
   if (![x, y, r].every(Number.isFinite)) throw new TypeError('身体坐标必须是有限数值');
   const basePose = createBodyBasePose(z);
   const pose = { ...basePose };

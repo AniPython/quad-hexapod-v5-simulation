@@ -1,4 +1,4 @@
-export const zeroBodyPose = (z = 45) => ({ x: 0, y: 0, r: 0, z });
+export const zeroBodyPose = (z = 30) => ({ x: 0, y: 0, r: 0, z });
 export function newFrameId() {
   if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
   // LAN HTTP previews may lack randomUUID, while getRandomValues remains available.
@@ -14,7 +14,8 @@ export function frameMetadata(frame = {}) {
   if (!['servo', 'body'].includes(editMode)) throw new Error('关键帧编辑类型无效');
   const bodyPose = editMode === 'body' ? frame.bodyPose : zeroBodyPose();
   if (!bodyPose || !['x', 'y', 'r'].every(key => Number.isFinite(bodyPose[key])
-    && Math.abs(bodyPose[key]) <= (key === 'r' ? 25 : 30))) throw new Error('身体姿态坐标无效');
+    && Math.abs(bodyPose[key]) <= (key === 'r' ? 25 : 50))) throw new Error('身体姿态坐标无效');
+  // Legacy body frames without Z were authored against the original 45° baseline.
   const z = bodyPose.z ?? 45;
   if (!Number.isFinite(z) || z < 0 || z > 90 || z % 5 !== 0) throw new Error('身体姿态坐标无效：基准高度 Z');
   if (frame.id !== undefined && (typeof frame.id !== 'string' || !frame.id.trim())) throw new Error('关键帧 UUID 无效');

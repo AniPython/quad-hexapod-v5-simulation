@@ -252,7 +252,7 @@ test('四足：六种振荡器步态连续播放时下关节无持续高频抖�
 
 test('身体 IK：基准、脚端几何、误差与限位', () => check(`
   const { bodyBasePose, bodyServoOrder, bodyFootPosition, solveBodyPose } = await load('bodyIK');
-  assert.deepEqual(bodyServoOrder.map(name => bodyBasePose[name]), [45,90,90,45,45,90,90,45]);
+  assert.deepEqual(bodyServoOrder.map(name => bodyBasePose[name]), [30,90,90,30,30,90,90,30]);
   const zero = solveBodyPose();
   assert.deepEqual(zero.pose, bodyBasePose);
   assert.ok(zero.maxError < 1e-8);
@@ -320,13 +320,13 @@ test('身体姿态帧：类型转换、UUID、复制移动、撤销、保存恢�
   assert.throws(() => editor.saveFramePose(bodyBasePose), /不能直接修改/);
   editor.setFrameMode('servo');
   assert.deepEqual(current, bodyAngles);
-  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 45 });
+  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 30 });
   editor.undo();
   assert.equal(editor.getState().draft.editMode, 'body');
   assert.deepEqual(editor.getState().draft.bodyPose, xyz);
   editor.redo(); editor.setFrameMode('body');
   assert.deepEqual(current, bodyBasePose);
-  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 45 });
+  assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 30 });
   editor.navigate(700); editor.resetBodyFrame();
   assert.deepEqual(current, solveBodyPose({ z: 30 }).pose);
   assert.deepEqual(editor.getState().draft.bodyPose, { x: 0, y: 0, r: 0, z: 30 });
@@ -343,7 +343,7 @@ test('身体姿态帧：类型转换、UUID、复制移动、撤销、保存恢�
   assert.throws(() => timeline.importJSON(JSON.stringify(invalid)), /UUID 重复/);
   assert.equal(timeline.exportJSON(), json);
   invalid.keyframes[1].id = copied.id;
-  invalid.keyframes[1].bodyPose.x = 31;
+  invalid.keyframes[1].bodyPose.x = 51;
   assert.throws(() => timeline.importJSON(JSON.stringify(invalid)), /坐标无效/);
   assert.equal(timeline.exportJSON(), json);
 `));
@@ -352,6 +352,9 @@ test('身体姿态帧：类型转换、UUID、复制移动、撤销、保存恢�
   const { createBodyBasePose, bodyFootPosition, solveBodyPose } = await load('bodyIK');
   const { frameMetadata } = await load('frameMetadata');
   assert.equal(frameMetadata({ editMode: 'body', bodyPose: { x: 0, y: 0, r: 0 } }).bodyPose.z, 45);
+  for (const x of [-50, 50]) {
+    assert.equal(frameMetadata({ editMode: 'body', bodyPose: { x, y: -x, r: 25, z: 30 } }).bodyPose.x, x);
+  }
   for (let z = 0; z <= 90; z += 5) {
     const base = createBodyBasePose(z);
     assert.deepEqual(Object.values(base), [z,90,90,z,z,90,90,z]);

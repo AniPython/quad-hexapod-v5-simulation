@@ -5,6 +5,36 @@ import { createTimeline } from '../src/timeline.js';
 import { robotConfig } from '../src/robotConfig.js';
 
 const pose = angle => Object.fromEntries(Object.keys(robotConfig).map(name => [name, angle]));
+test('固定间隔保留非零首帧及帧内容，避开旧时间冲突并支持整次撤销重做', () => {
+  const { timeline, editor } = setup();
+  timeline.addKeyframe(1000, pose(80), '第三帧');
+  editor.move(0, 100);
+  editor.navigate(500);
+  editor.setDraft('name', '未保存名称');
+  editor.endGesture();
+  const before = JSON.parse(timeline.exportJSON());
+  editor.setFixedInterval(900);
+  const after = JSON.parse(timeline.exportJSON());
+  assert.deepEqual(after, { ...before, keyframes: before.keyframes.map((frame, i) => ({ ...frame, time: 100 + i * 900 })) });
+  assert.equal(editor.getState().draft.sourceTime, 1000);
+  assert.equal(editor.getState().draft.name, '未保存名称');
+  assert.equal(timeline.getState().time, 500);
+  editor.undo();
+  assert.deepEqual(JSON.parse(timeline.exportJSON()), before);
+  assert.equal(editor.getState().draft.sourceTime, 500);
+  editor.redo();
+  assert.deepEqual(JSON.parse(timeline.exportJSON()), after);
+});
+
+test('固定间隔拒绝非法输入及时间溢出，失败不修改动作', () => {
+  const { timeline, editor } = setup();
+  timeline.addKeyframe(1000, pose(80));
+  const before = timeline.exportJSON();
+  for (const value of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER]) {
+    assert.throws(() => editor.setFixedInterval(value));
+    assert.equal(timeline.exportJSON(), before);
+  }
+});
 function setup() {
   let current = pose(90);
   const changes = [];

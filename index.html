@@ -118,6 +118,9 @@
             <label><input id="timeline-snap" type="checkbox" checked /> 吸附</label>
             <label for="timeline-step">网格</label>
             <select id="timeline-step"><option value="10">10ms</option><option value="50">50ms</option><option value="100" selected>100ms</option><option value="200">200ms</option><option value="500">500ms</option></select>
+            <input id="timeline-fixed-interval" type="number" min="1" step="1" value="500" aria-label="固定帧间隔，毫秒" title="相邻关键帧的时间间隔（正整数毫秒）" />
+            <span>ms</span>
+            <button id="timeline-apply-interval" type="button" title="保持第一帧时间不变，统一所有相邻帧的时间间隔" disabled>固定间隔</button>
           </div>
         </div>
         <div class="transport-controls">

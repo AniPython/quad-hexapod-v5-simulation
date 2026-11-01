@@ -170,6 +170,27 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       canUndo: undoStack.length > 0 || gesture !== null, canRedo: redoStack.length > 0,
       hasClipboard: clipboard !== null };
   }
+  function setFixedInterval(interval) {
+    if (!Number.isSafeInteger(interval) || interval <= 0) throw new Error('请输入正整数间隔，单位为毫秒');
+    const action = JSON.parse(timeline.exportJSON());
+    if (action.keyframes.length < 2) throw new Error('至少需要两个关键帧才能设置固定间隔');
+    const first = action.keyframes[0].time;
+    if (!Number.isSafeInteger(first + (action.keyframes.length - 1) * interval)) throw new Error('间隔过大，调整后的帧时间超出安全范围');
+    const selectedIndex = action.keyframes.findIndex(frame => frame.time === draft?.sourceTime);
+    const time = timeline.getState().time;
+    action.keyframes.forEach((frame, index) => { frame.time = first + index * interval; });
+    transact(() => {
+      if (selectedIndex >= 0) {
+        const nextTime = action.keyframes[selectedIndex].time;
+        draft.sourceTime = nextTime;
+        draft.anchorTime = nextTime;
+        draft.time = nextTime;
+      }
+      timeline.replaceAction(action);
+      timeline.seek(time, { allowBeyondEnd: true });
+      if (draft) timeline.previewPose(draft.servos);
+    });
+  }
   function saveFramePose(servos) {
     if (!draft || draft.sourceTime === null) throw new Error('请先选择要保存数组的关键帧');
     const frame = frameAt(draft.sourceTime);
@@ -203,14 +224,14 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       if (draft?.editMode !== 'body' || draft.sourceTime === null) throw new Error('请先选择身体姿态帧');
       transact(() => {
         const saved = frameAt(draft.sourceTime);
-        const z = draft.bodyPose.z ?? 45;
+        const z = draft.bodyPose.z ?? 30;
         const next = { ...draft, bodyPose: zeroBodyPose(z), servos: createBodyBasePose(z) };
         timeline.updateKeyframe(saved.time, saved.time, next.servos, saved.name, { metadata: next });
         draft = next;
         timeline.previewPose(draft.servos);
       });
     },
-    getState, navigate, beginGesture, endGesture, finishEdit, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose,
+    getState, navigate, beginGesture, endGesture, finishEdit, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose, setFixedInterval,
     revert() {
       if (!draft) return;
       transact(() => {
