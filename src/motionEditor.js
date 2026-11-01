@@ -206,7 +206,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
   }
   return {
     setFrameMode(mode) {
-      if (!['servo', 'body'].includes(mode)) throw new Error('关键帧编辑类型无效');
+      if (!['servo', 'body', 'foot'].includes(mode)) throw new Error('关键帧编辑类型无效');
       if (!draft) navigate(Math.round(timeline.getState().time));
       if (draft.editMode === mode) return;
       transact(() => {

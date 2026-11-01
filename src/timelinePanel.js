@@ -40,14 +40,13 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const paste = panel.querySelector('#keyframe-paste');
   const frameArrayOpen = panel.querySelector('#keyframe-array-open');
   const resetFrame = panel.querySelector('#keyframe-reset-all');
-  const frameMode = document.createElement('button');
+  const frameMode = document.createElement('select');
   frameMode.id = 'keyframe-edit-mode';
-  frameMode.type = 'button';
   frameMode.className = 'frame-type-switch';
-  frameMode.setAttribute('role', 'switch');
-  frameMode.setAttribute('aria-label', '关键帧编辑类型：身体姿态');
-  frameMode.innerHTML = '<span>原始角度</span><span>身体姿态</span>';
-  frameMode.hidden = activeRobot.id !== 'quad';
+  frameMode.setAttribute('aria-label', '关键帧编辑类型');
+  frameMode.innerHTML = '<option value="servo">原始角度</option>'
+    + (activeRobot.id === 'quad' ? '<option value="body">身体姿态</option>' : '')
+    + '<option value="foot">足尖坐标</option>';
   resetFrame.after(frameMode);
   const frameModeConfirm = document.createElement('dialog');
   frameModeConfirm.id = 'frame-mode-confirm';
@@ -258,7 +257,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         button.dataset.time = String(frame.time);
         button.dataset.editMode = frame.editMode;
         button.dataset.frameId = frame.id;
-        button.title = `${frame.editMode === 'body' ? '身体姿态' : '原始角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，拖动改时间，Alt 拖动复制`;
+        button.title = `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖坐标' : '原始角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，拖动改时间，Alt 拖动复制`;
         button.setAttribute('aria-label', `预览 ${frame.name ? `${frame.name}，` : ''}${frame.time} 毫秒关键帧`);
         markers.appendChild(button);
       }
@@ -338,7 +337,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (!frameArrayPanel.hidden && (!sourceExists || selectedTime !== frameArraySourceTime)) closeFrameArray();
     draftTime.disabled = !editable || !sourceExists;
     const bodyMode = draft?.editMode === 'body';
-    frameMode.setAttribute('aria-checked', String(bodyMode));
+    frameMode.value = draft?.editMode ?? 'servo';
     frameMode.disabled = !editable || !draft || status === 'playing';
     resetFrame.title = bodyMode ? '恢复身体姿态基准，X/Y/RX/RY/RZ 归零' : '将所选帧的全部舵机复位到 90°';
     onFrameEditState({ editable: editable && status !== 'playing', frame: draft });
@@ -492,14 +491,21 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(redo, 'click', () => action(() => editor.redo()));
   listen(copy, 'click', () => action(() => { editor.copy(); showMessage('已复制所选帧姿态，可在播放头处粘贴。'); }));
   listen(paste, 'click', () => action(() => { editor.paste(); showMessage('已在播放头处粘贴关键帧。'); }));
-  listen(frameMode, 'click', () => action(() => {
+  listen(frameMode, 'change', () => action(() => {
     if (!editable || frameMode.disabled) return;
     const draft = editor.getState().draft;
-    const bodyMode = draft?.editMode === 'body';
-    pendingFrameMode = { id: draft.id, from: draft.editMode, to: bodyMode ? 'servo' : 'body' };
-    frameModeConfirm.querySelector('p').firstElementChild.textContent = bodyMode
-      ? '切换到"原始角度"帧后\n不可以无损恢复到"身体姿态"帧'
-      : '切换为"身体姿态"帧将丢弃当前帧的舵机角度，恢复基准 [30, 90, 90, 30, 30, 90, 90, 30]，X/Y/RX/RY/RZ 归零。';
+    const to = frameMode.value;
+    frameMode.value = draft.editMode;
+    if (to === draft.editMode) return;
+    if (to !== 'body' && draft.editMode !== 'body') {
+      closeFrameArray();
+      editor.setFrameMode(to);
+      return;
+    }
+    pendingFrameMode = { id: draft.id, from: draft.editMode, to };
+    frameModeConfirm.querySelector('p').firstElementChild.textContent = to === 'body'
+      ? '切换为身体姿态帧将恢复基准姿态，身体坐标归零。'
+      : '切换后保留当前舵机角度，但身体姿态参数将清除。可以撤销。';
     frameModeConfirm.showModal();
   }));
   listen(frameModeConfirm.querySelector('[data-cancel]'), 'click', () => frameModeConfirm.close());
@@ -511,7 +517,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (!editable || !pending || draft?.id !== pending.id || draft.editMode !== pending.from) return;
     closeFrameArray();
     editor.setFrameMode(pending.to);
-    showMessage(pending.to === 'servo' ? '已转为原始角度帧，保留全部角度，可撤销。' : '已转为身体姿态帧，从基准开始编辑，可撤销。');
+    showMessage(pending.to !== 'body' ? '已切换帧类型，保留全部角度，可撤销。' : '已转为身体姿态帧，从基准开始编辑，可撤销。');
   }));
   listen(resetFrame, 'click', () => action(() => {
     if (!editable) return;

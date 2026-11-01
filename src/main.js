@@ -12,6 +12,7 @@ import { createTimelinePanel } from './timelinePanel.js';
 import { createGaitPanel } from './gaitPanel.js';
 import { createOscillator } from './oscillator.js';
 import { createCustomGaitPanel } from './customGaitPanel.js';
+import { createFootPosePanel } from './footPosePanel.js';
 import { createBodyPosePanel } from './bodyPosePanel.js';
 import './style.css';
 
@@ -46,6 +47,7 @@ function toggleColliders() {
 collisionButton.addEventListener('click', toggleColliders);
 let servoPanel = null;
 let bodyPosePanel = null;
+let footPosePanel = null;
 let poseEditable = false;
 let currentFrameMode = 'servo';
 const timelinePanel = createTimelinePanel({
@@ -53,12 +55,15 @@ const timelinePanel = createTimelinePanel({
     poseEditable = editable;
     servoPanel?.setEditable(editable && currentFrameMode === 'servo');
     bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
+    footPosePanel?.setEditable(editable && currentFrameMode === 'foot');
   },
   onFrameEditState: ({ editable, frame }) => {
     currentFrameMode = frame?.editMode ?? 'servo';
     servoPanel?.setEditable(editable && currentFrameMode === 'servo');
     bodyPosePanel?.syncFrame(frame);
+    footPosePanel?.syncFrame(frame);
     bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
+    footPosePanel?.setEditable(editable && currentFrameMode === 'foot');
   },
   onTemporaryActionActivate: () => {
     servoPanel?.clearPoseSelection();
@@ -205,6 +210,15 @@ if (activeRobot.id === 'quad') {
   });
   bodyPosePanel.setEditable(poseEditable && currentFrameMode === 'body');
 }
+footPosePanel = createFootPosePanel({
+  camera, controls, canvas: renderer.domElement, modelRoot,
+  onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
+  onPose: angles => {
+    servoPanel.syncAngles(angles, '足尖坐标编辑 · 舵机目标角度');
+    timelinePanel.poseEdited();
+  },
+  onEditEnd: () => timelinePanel.endPoseEdit(),
+});
 let jointsReady = false;
 let disposed = false;
 let robotJoints = new Map();
@@ -324,6 +338,7 @@ loader.load(
         });
         timelinePanel.connect(timeline);
         bodyPosePanel?.connect(servoController);
+        footPosePanel.connect(servoController);
         oscillator = createOscillator(servoController, {
           onBeforeApply: () => {
             timeline.pause();
@@ -411,7 +426,7 @@ renderer.setAnimationLoop((now) => {
   });
   if (physics) {
     const p = simulation.getBodyPosition();
-    if (previousBodyPosition && !bodyPosePanel?.isDragging) {
+    if (previousBodyPosition && !bodyPosePanel?.isDragging && !footPosePanel?.isDragging) {
       const delta = new THREE.Vector3(p.x - previousBodyPosition.x, 0, p.z - previousBodyPosition.z);
       camera.position.add(delta); controls.target.add(delta);
     }
@@ -444,6 +459,7 @@ if (import.meta.hot) {
     oscillator = null;
     servoPanel.dispose();
     bodyPosePanel?.dispose();
+    footPosePanel?.dispose();
     window.removeEventListener('resize', resize);
     viewportResizeObserver.disconnect();
     renderer.setAnimationLoop(null);

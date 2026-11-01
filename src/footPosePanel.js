@@ -1,0 +1,118 @@
+import { Plane, Raycaster, Vector2, Vector3, Quaternion } from 'three';
+import { activeRobot } from './robotProfile.js';
+import { servoGroups } from './robotConfig.js';
+import { footPosition, solveFootPosition } from './footIK.js';
+
+export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBeforeEdit, onPose, onEditEnd }) {
+  const element = document.createElement('section');
+  element.className = 'body-pose-panel foot-pose-panel is-expanded';
+  element.hidden = true;
+  element.innerHTML = `<button type="button" class="body-pose-toggle" aria-expanded="true" aria-controls="foot-pose-content" hidden>足尖坐标编程器</button>
+    <div id="foot-pose-content">
+    <div class="body-pose-titlebar"><span>足尖坐标编程器</span><button type="button" class="body-pose-minimize" aria-label="最小化足尖坐标编程器" title="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button></div>
+    <div class="body-pose-name"><label for="foot-pose-leg">选择腿</label><select id="foot-pose-leg" aria-label="足尖所属腿">${servoGroups.map(g => `<option value="${g.name}">${g.label} ${g.name}</option>`).join('')}</select></div>
+    <div class="body-pose-sliders servo-grid">
+    ${['x', 'y', 'z'].map(k => `<div class="servo-row"><div class="body-pose-name"><label for="foot-pose-${k}">${k.toUpperCase()}</label><div class="body-pose-value-controls"><input id="foot-pose-${k}" class="body-pose-number" type="number" step="0.1" data-axis="${k}" aria-label="足尖局部 ${k.toUpperCase()} 毫米"><span class="foot-pose-unit">mm</span></div></div></div>`).join('')}
+    </div>
+    <p>拖动模型下肢，在屏幕平面移动足尖；旋转视角可改变拖动方向。坐标原点为该腿上关节轴心。</p>
+    <p>${activeRobot.id === 'quad' ? 'X 向前 · Y 向左 · Z 向上' : 'X 向右 · Y 向前 · Z 向上'}</p>
+    <p class="body-pose-status" role="status">每腿两个自由度，不可达目标会取近似位置。</p></div>`;
+  document.querySelector('#app').append(element);
+  const select = element.querySelector('select'), inputs = [...element.querySelectorAll('input')], status = element.querySelector('[role=status]');
+  const toggle = element.querySelector('.body-pose-toggle');
+  const content = element.querySelector('#foot-pose-content');
+  const minimize = element.querySelector('.body-pose-minimize');
+  const abort = new AbortController();
+  const listen = (node, type, fn, options = {}) => node.addEventListener(type, fn, { ...options, signal: abort.signal });
+  let controller = null, editable = false, drag = null, pose = null;
+  const hip = () => new Vector3(...activeRobot.pivotGeometry[`${select.value}U`][0]);
+  function refresh() {
+    if (!pose) return;
+    const p = footPosition(activeRobot, select.value, pose).sub(hip()).multiplyScalar(1000);
+    inputs.forEach(input => { if (document.activeElement !== input) input.value = p[input.dataset.axis].toFixed(1); input.disabled = !editable; });
+    select.disabled = !editable;
+  }
+  function apply(target) {
+    if (!editable || !controller) return;
+    onBeforeEdit();
+    const result = solveFootPosition(activeRobot, select.value, target, controller.getServoAngles());
+    controller.applyPose(result.pose);
+    pose = result.pose;
+    onPose(result.pose);
+    refresh();
+    status.textContent = `${result.error > 1 ? '近似位置' : '已到达'} · 足尖误差 ${result.error.toFixed(2)} mm；坐标显示实际求解位置。`;
+  }
+  function setExpanded(open) {
+    endDrag();
+    content.hidden = !open;
+    toggle.hidden = open;
+    toggle.setAttribute('aria-expanded', String(open));
+    element.classList.toggle('is-expanded', open);
+    (open ? minimize : toggle).focus({ preventScroll: true });
+  }
+  listen(toggle, 'click', () => setExpanded(true));
+  listen(minimize, 'click', () => setExpanded(false));
+  listen(select, 'change', refresh);
+  inputs.forEach(input => listen(input, 'change', () => {
+    if (!inputs.every(i => i.value.trim() && Number.isFinite(i.valueAsNumber))) { refresh(); return; }
+    const target = hip();
+    inputs.forEach(i => { target[i.dataset.axis] += i.valueAsNumber / 1000; });
+    apply(target); onEditEnd(); input.blur(); refresh();
+  }));
+  const ray = new Raycaster(), pointer = new Vector2();
+  const visible = node => { for (; node; node = node.parent) if (!node.visible) return false; return true; };
+  function setRay(e) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2);
+    ray.setFromCamera(pointer, camera);
+  }
+  function endDrag() {
+    if (!drag) return;
+    const previous = drag; drag = null;
+    controls.enabled = previous.controlsEnabled;
+    if (canvas.hasPointerCapture(previous.id)) canvas.releasePointerCapture(previous.id);
+    onEditEnd();
+  }
+  listen(canvas, 'pointerdown', e => {
+    if (content.hidden || !editable || !controller || e.button !== 0 || drag) return;
+    setRay(e);
+    const hit = ray.intersectObject(modelRoot, true).find(h => visible(h.object));
+    if (!hit) return;
+    const leg = activeRobot.legAssemblies.find(leg => {
+      for (let n = hit.object; n && n !== modelRoot; n = n.parent) if (n.name === leg.lowerLimb) return true;
+      return false;
+    });
+    if (!leg) return;
+    select.value = leg.name;
+    onBeforeEdit();
+    pose = controller.getServoAngles(); refresh();
+    // Physics visual body uses the calibrated root orientation; preview uses STEP_Root.
+    let reference;
+    modelRoot.traverse(n => { if (visible(n) && n.name === 'PhysicsBody_身体') reference = n; });
+    if (!reference) modelRoot.traverse(n => { if (visible(n) && n.name === activeRobot.rootNode) reference = n; });
+    if (!reference) return;
+    drag = { id: e.pointerId, start: hit.point.clone(), foot: footPosition(activeRobot, leg.name, pose),
+      inverseRotation: reference.getWorldQuaternion(new Quaternion()).invert(),
+      plane: new Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new Vector3()), hit.point), controlsEnabled: controls.enabled };
+    controls.enabled = false;
+    canvas.setPointerCapture(e.pointerId);
+    e.stopImmediatePropagation(); e.preventDefault();
+  }, { capture: true });
+  listen(canvas, 'pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    e.stopImmediatePropagation(); setRay(e);
+    const point = ray.ray.intersectPlane(drag.plane, new Vector3());
+    if (point) apply(point.sub(drag.start).applyQuaternion(drag.inverseRotation).add(drag.foot));
+  }, { capture: true });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(canvas, type, e => {
+    if (drag?.id === e.pointerId) { e.stopImmediatePropagation(); endDrag(); }
+  }, { capture: true });
+  listen(window, 'blur', endDrag);
+  return {
+    get isDragging() { return Boolean(drag); },
+    connect(value) { controller = value; pose = value.getServoAngles(); refresh(); },
+    syncFrame(frame) { if (frame) pose = frame.servos; refresh(); },
+    setEditable(value) { editable = value; element.hidden = !value; if (!value) endDrag(); refresh(); },
+    dispose() { endDrag(); abort.abort(); element.remove(); },
+  };
+}

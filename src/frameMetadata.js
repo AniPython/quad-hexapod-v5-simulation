@@ -11,7 +11,7 @@ export function newFrameId() {
 
 export function frameMetadata(frame = {}) {
   const editMode = frame.editMode ?? 'servo';
-  if (!['servo', 'body'].includes(editMode)) throw new Error('关键帧编辑类型无效');
+  if (!['servo', 'body', 'foot'].includes(editMode)) throw new Error('关键帧编辑类型无效');
   const bodyPose = editMode === 'body' ? frame.bodyPose : zeroBodyPose();
   if (!bodyPose || !['x', 'y', 'r'].every(key => Number.isFinite(bodyPose[key])
     && Math.abs(bodyPose[key]) <= (key === 'r' ? 25 : 50))) throw new Error('身体姿态坐标无效');

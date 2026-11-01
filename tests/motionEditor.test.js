@@ -350,3 +350,22 @@ test('自动保存拒绝冲突与非法时间，保留草稿，修正后可保�
   editor.undo();
   assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [0, 500]);
 });
+
+test('足尖帧保留角度、支持保存导入和撤销重做', () => {
+  const { timeline, editor, editPose } = setup();
+  const original = timeline.getCurrentPose();
+  editor.setFrameMode('foot');
+  assert.deepEqual(timeline.getCurrentPose(), original);
+  editPose(75, false);
+  editor.finishEdit(true);
+  assert.equal(timeline.getState().keyframes[0].editMode, 'foot');
+  assert.deepEqual(timeline.getState().keyframes[0].servos, pose(75));
+  editor.undo();
+  assert.deepEqual(timeline.getState().keyframes[0].servos, original);
+  editor.redo();
+  const exported = JSON.parse(timeline.exportJSON());
+  timeline.replaceAction(exported);
+  assert.equal(timeline.getState().keyframes[0].editMode, 'foot');
+  editor.setFrameMode('servo');
+  assert.deepEqual(timeline.getCurrentPose(), pose(75));
+});

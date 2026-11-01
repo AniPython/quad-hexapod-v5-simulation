@@ -345,9 +345,9 @@ canvas {
 /* Floating body editor shares the existing servo slider visuals. */
 .body-pose-panel { display: flex; flex-direction: column; max-height: calc(100% - 24px); position: absolute; top: 12px; left: 12px; z-index: 10; width: min(300px, calc(100% - 24px)); }
 .body-pose-toggle { flex-shrink: 0; align-self: flex-start; padding: 9px 14px; border: 1px solid #d8b4fe; border-radius: 10px; background: #faf5ff; color: #7e22ce; box-shadow: 0 2px 8px #0f172a18; cursor: pointer; }
-#body-pose-content { margin-top: 8px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; box-shadow: 0 4px 16px #0f172a20; min-height: 0; overflow: auto; }
+:is(#body-pose-content, #foot-pose-content) { margin-top: 8px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; box-shadow: 0 4px 16px #0f172a20; min-height: 0; overflow: auto; }
 .body-pose-panel.is-expanded { top: 0; left: 0; bottom: 0; max-height: none; width: min(300px, 100%); }
-.body-pose-panel.is-expanded #body-pose-content { flex: 1; margin-top: 0; border-radius: 0; }
+.body-pose-panel.is-expanded :is(#body-pose-content, #foot-pose-content) { flex: 1; margin-top: 0; border-radius: 0; }
 .body-pose-toggle[hidden] { display: none; }
 .body-pose-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
 .body-pose-minimize { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #334155; cursor: pointer; }
@@ -355,8 +355,8 @@ canvas {
 .body-pose-minimize:hover { background: #e2e8f0; }
 .body-pose-minimize:active { background: #cbd5e1; }
 .body-pose-minimize:focus-visible { outline: 2px solid #9333ea; outline-offset: -2px; }
-#body-pose-content > * { margin: 0; }
-#body-pose-content > * + * { margin-top: 12px; }
+:is(#body-pose-content, #foot-pose-content) > * { margin: 0; }
+:is(#body-pose-content, #foot-pose-content) > * + * { margin-top: 12px; }
 .body-pose-sliders.servo-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #body-pose-content .servo-slider-track { --servo-thumb-width: 76px; }
 .body-pose-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -408,3 +408,21 @@ canvas {
 #frame-mode-confirm [data-continue]:hover { background: #7e22ce; }
 #frame-mode-confirm button:focus-visible { outline-color: #9333ea; }
 #frame-mode-confirm-description > span:first-child { white-space: pre-line; }
+/* Foot editor shares the body editor layout, with a teal accent. */
+.foot-pose-panel { z-index: 11; color: #334155; }
+.foot-pose-panel[hidden] { display: none; }
+.foot-pose-panel:not(.is-expanded) { top: 52px; }
+.foot-pose-panel .body-pose-toggle { border-color: #99f6e4; background: #f0fdfa; color: #0f766e; }
+.foot-pose-panel .body-pose-toggle:hover { background: #ccfbf1; border-color: #2dd4bf; }
+.foot-pose-panel .body-pose-titlebar { color: #0f766e; }
+.foot-pose-panel .body-pose-minimize:hover { background: #ccfbf1; }
+.foot-pose-panel .body-pose-minimize:active { background: #99f6e4; }
+.foot-pose-panel select { min-width: 85px; padding: 4px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #334155; font: inherit; font-size: 13px; }
+.foot-pose-panel input { accent-color: #0d9488; }
+.foot-pose-panel :is(button, input, select):focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
+.foot-pose-unit { font-size: 11px; color: #64748b; }
+#foot-pose-content .body-pose-status { padding: 8px 10px; border: 1px solid #99f6e4; border-radius: 9px; background: #f0fdfa; color: #0f766e; }
+#timeline-panel .keyframe-marker[data-edit-mode="foot"]::before { background: #2dd4bf; border-color: #0d9488; }
+#timeline-panel .keyframe-marker[data-edit-mode="foot"][aria-pressed="true"] { background: #ccfbf1; box-shadow: inset 0 0 0 1px #99f6e4; }
+#timeline-panel .keyframe-marker[data-edit-mode="foot"][aria-pressed="true"]::before { background: #0d9488; border-color: #0f766e; }
+#timeline-panel select.frame-type-switch { padding: 5px 10px; }
