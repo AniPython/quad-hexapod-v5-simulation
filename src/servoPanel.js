@@ -4,6 +4,18 @@ import { poses, poseOptions } from './poses.js';
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
 export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {}, onPoseEditEnd = () => {}, onResetAll = () => {}, onPoseSelected = () => {} } = {}) {
   const container = document.querySelector('#servo-groups');
+  const toggleGroups = document.querySelector('#toggle-servo-groups');
+  function syncGroupToggle() {
+    toggleGroups.textContent = container.hidden ? '展开舵机' : '收起舵机';
+    toggleGroups.setAttribute('aria-expanded', String(!container.hidden));
+    toggleGroups.title = `${container.hidden ? '显示' : '隐藏'}全部 ${servoPanelOrder.length} 个舵机滑块`;
+  }
+  function toggleGroupVisibility() {
+    container.hidden = !container.hidden;
+    syncGroupToggle();
+  }
+  syncGroupToggle();
+  toggleGroups.addEventListener('click', toggleGroupVisibility);
   const reset = document.querySelector('#reset-all');
   const status = document.querySelector('#servo-status');
   const poseContainer = document.querySelector('#pose-buttons');
@@ -262,6 +274,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     },
     fail,
     dispose() {
+      toggleGroups.removeEventListener('click', toggleGroupVisibility);
       container.removeEventListener('input', onInput);
       container.removeEventListener('change', onPoseEditEnd);
       container.removeEventListener('click', onLinkClick);

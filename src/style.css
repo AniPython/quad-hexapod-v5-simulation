@@ -101,6 +101,7 @@ canvas {
 .temporary-motion-button[aria-pressed="true"]:hover:not(:disabled) { border-color: #1d4ed8; background: #1d4ed8; }
 .temporary-motion-button:disabled { opacity: .5; cursor: default; }
 .servo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#servo-groups[hidden] { display: none; }
 .servo-grid .servo-row { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 7px 8px; border: 1px solid rgb(203 213 225 / 55%); border-radius: 10px; background: rgb(255 255 255 / 62%); font-size: 11px; }
 .servo-name-line { order: 0; display: flex; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; }
 .servo-name-line label { overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
@@ -436,6 +437,8 @@ canvas {
 #foot-pose-content .servo-slider-track input:not(:disabled)::-moz-range-track { background: #dbeafe; border-color: #93c5fd; }
 /* Compact pose inspector and explicit frame editing state. */
 .frame-mode-bar { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.frame-mode-confirm-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: #475569; font-size: 12px; white-space: nowrap; cursor: pointer; }
+#timeline-panel .frame-mode-confirm-toggle input { width: 14px; height: 14px; margin: 0; accent-color: #64748b; cursor: pointer; }
 .frame-mode-caption { font-size: 11px; color: #64748b; }
 .frame-mode-buttons { display: flex; padding: 3px; gap: 2px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f1f5f9; }
 #timeline-panel .frame-mode-buttons button { padding: 5px 9px; border: 0; border-radius: 5px; background: transparent; color: #475569; box-shadow: none; }

@@ -59,6 +59,12 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     return button;
   });
   modeBar.append(frameMode);
+  const modeConfirmLabel = document.createElement('label');
+  modeConfirmLabel.className = 'frame-mode-confirm-toggle';
+  modeConfirmLabel.innerHTML = '<input type="checkbox" checked><span>二次确认</span>';
+  modeConfirmLabel.title = '取消勾选后直接切换类别；切换到身体姿态仍会重置姿态，可撤销。';
+  const modeConfirmEnabled = modeConfirmLabel.querySelector('input');
+  modeBar.append(modeConfirmLabel);
   const frameSaveStatus = document.createElement('p');
   frameSaveStatus.className = 'frame-save-status';
   frameSaveStatus.setAttribute('role', 'status');
@@ -524,22 +530,28 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     frameMode.value = button.dataset.mode;
     frameMode.dispatchEvent(new Event('change'));
   }));
+  function applyFrameMode(to) {
+    closeFrameArray();
+    editor.setFrameMode(to);
+    showMessage(to !== 'body' ? '已切换帧类型，保留全部角度，可撤销。' : '已转为身体姿态帧，从基准开始编辑，可撤销。');
+  }
   listen(frameMode, 'change', () => action(() => {
     if (!editable || frameMode.disabled) return;
     const draft = editor.getState().draft;
     const to = frameMode.value;
     frameMode.value = draft.editMode;
     if (to === draft.editMode) return;
-    if (to !== 'body' && draft.editMode !== 'body') {
-      closeFrameArray();
-      editor.setFrameMode(to);
+    if (!modeConfirmEnabled.checked) {
+      applyFrameMode(to);
       return;
     }
     pendingFrameMode = { id: draft.id, from: draft.editMode, to };
     frameModeConfirm.dataset.targetMode = to;
     frameModeConfirm.querySelector('p').firstElementChild.textContent = to === 'body'
       ? '切换为身体姿态帧将重置当前帧姿态：基准腿角恢复为 30°，平移和旋转归零。可以撤销。'
-      : '切换后保留当前舵机角度，但身体姿态参数将清除。可以撤销。';
+      : draft.editMode === 'body'
+        ? '切换后保留当前舵机角度，但身体姿态参数将清除。可以撤销。'
+        : '切换后保留当前舵机角度，使用新的编辑方式调整当前帧。可以撤销。';
     frameModeConfirm.showModal();
   }));
   listen(frameModeConfirm.querySelector('[data-cancel]'), 'click', () => frameModeConfirm.close());
@@ -549,9 +561,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const draft = editor?.getState().draft;
     frameModeConfirm.close();
     if (!editable || !pending || draft?.id !== pending.id || draft.editMode !== pending.from) return;
-    closeFrameArray();
-    editor.setFrameMode(pending.to);
-    showMessage(pending.to !== 'body' ? '已切换帧类型，保留全部角度，可撤销。' : '已转为身体姿态帧，从基准开始编辑，可撤销。');
+    applyFrameMode(pending.to);
   }));
   listen(resetFrame, 'click', () => action(() => {
     if (!editable) return;
