@@ -1,3 +1,4 @@
+import { createPosePanelVisibility } from './posePanelVisibility.js';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { solveBodyPose } from './bodyIK.js';
 
@@ -15,20 +16,24 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     </svg>
     <div class="body-pose-sliders servo-grid">
     <div class="body-pose-height servo-row">
-      <div class="body-pose-name"><label for="body-z">Z</label><div class="body-pose-value-controls"><button type="button" class="body-pose-reset" aria-label="Z 复位到 30">复位</button><input class="body-pose-number" type="number" min="0" max="90" step="5" value="30" aria-label="Z °"></div></div>
+      <div class="body-pose-name"><label for="body-z" title="下肢基准角度，不是空间高度">基准腿角</label><div class="body-pose-value-controls"><button type="button" class="body-pose-reset" aria-label="基准腿角恢复到 30°">复位</button><input class="body-pose-number" type="number" min="0" max="90" step="5" value="30" aria-label="基准腿角，度"></div></div>
       <div class="servo-slider-track"><input id="body-z" type="range" min="0" max="90" step="5" value="30"><span id="body-z-value" class="servo-slider-thumb-label" aria-hidden="true"><span>30 °</span></span></div>
     </div>
     </div>
-    <button type="button" class="body-pose-zero"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg><span>恢复默认姿态</span></button>
+    <button type="button" class="body-pose-zero"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg><span>重置姿态偏移</span></button>
     <p class="body-pose-status" role="status">切换到时间轴“编辑”，选择身体姿态帧后，拖动机器人可调整 X/Y。</p></div>`;
   document.querySelector('#app').append(element);
-  const toggle = element.querySelector('.body-pose-toggle');
+  const saveState = document.createElement('p');
+  saveState.className = 'pose-save-state';
+  saveState.setAttribute('role', 'status');
+  saveState.title = '写入关键帧不等于导出文件';
+  element.querySelector('.body-pose-titlebar').after(saveState);
   const content = element.querySelector('#body-pose-content');
   const status = element.querySelector('.body-pose-status');
   const zero = element.querySelector('.body-pose-zero');
   const xyPad = element.querySelector('.body-pose-xy');
   const xyDot = element.querySelector('.body-pose-xy-dot');
-  xyPad.after(zero);
+  zero.title = '平移和旋转归零，保留基准腿角';
   const height = element.querySelector('#body-z');
   const heightValue = element.querySelector('#body-z-value');
   const heightNumber = element.querySelector('.body-pose-height .body-pose-number');
@@ -38,10 +43,10 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   let controller = null, editable = false, drag = null;
   const abort = new AbortController();
   const listen = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: abort.signal });
-  for (const [key, limit, unit] of [['x', 50, 'mm'], ['y', 50, 'mm'], ['r', 25, '°'], ['rx', 25, '°'], ['ry', 25, '°']]) {
+  for (const [key, limit, unit] of [['x', 50, 'mm'], ['y', 50, 'mm'], ['rx', 25, '°'], ['ry', 25, '°'], ['r', 25, '°']]) {
     const row = document.createElement('div');
     row.className = 'servo-row';
-    row.innerHTML = `<div class="body-pose-name"><label for="body-${key}">${key === 'r' ? 'RZ' : key.toUpperCase()}</label><div class="body-pose-value-controls"><button type="button" class="body-pose-reset" aria-label="${key === 'r' ? 'RZ' : key.toUpperCase()} 复位到 0">复位</button><input class="body-pose-number" type="number" min="${-limit}" max="${limit}" step="1" value="0" aria-label="${key === 'r' ? 'RZ' : key.toUpperCase()} ${unit}"></div></div>
+    row.innerHTML = `<div class="body-pose-name"><label for="body-${key}">${{ x: '左右 X', y: '前后 Y', rx: '绕 X 旋转', ry: '绕 Y 旋转', r: '转向 RZ' }[key]}</label><div class="body-pose-value-controls"><button type="button" class="body-pose-reset" aria-label="${key === 'r' ? 'RZ' : key.toUpperCase()} 复位到 0">复位</button><input class="body-pose-number" type="number" min="${-limit}" max="${limit}" step="1" value="0" aria-label="${key === 'r' ? 'RZ' : key.toUpperCase()} ${unit}"></div></div>
       <div class="servo-slider-track"><input id="body-${key}" type="range" min="${-limit}" max="${limit}" step="1" value="0"><span class="servo-slider-thumb-label" aria-hidden="true"><span>0 ${unit}</span></span></div>`;
     element.querySelector('.body-pose-sliders').append(row);
     const range = row.querySelector('[type=range]'), number = row.querySelector('[type=number]'), label = row.querySelector('.servo-slider-thumb-label');
@@ -61,6 +66,28 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
       });
       listen(input, input === number ? 'blur' : 'change', () => { number.value = String(values[key]); refresh(); onEditEnd(); });
     }
+  }
+  const sliderGroup = element.querySelector('.body-pose-sliders');
+  for (const [key, title] of [['x', '平移 · mm'], ['rx', '旋转 · °']]) {
+    const heading = document.createElement('h3');
+    heading.className = 'pose-group-heading';
+    heading.textContent = title;
+    sliderGroup.insertBefore(heading, rows.get(key).range.closest('.servo-row'));
+  }
+  const heightHint = document.createElement('p');
+  heightHint.className = 'pose-height-hint';
+  heightHint.textContent = '0° 最高 · 90° 趴下';
+  element.querySelector('.body-pose-height').append(heightHint);
+  for (const button of element.querySelectorAll('.body-pose-reset')) {
+    button.title = button.getAttribute('aria-label');
+    button.textContent = '↺';
+    button.parentElement.append(button);
+  }
+  for (const input of element.querySelectorAll('.body-pose-number')) {
+    const unit = document.createElement('span');
+    unit.className = 'pose-unit';
+    unit.textContent = ['body-z', 'body-r', 'body-rx', 'body-ry'].includes(input.closest('.servo-row').querySelector('[type=range]').id) ? '°' : 'mm';
+    input.after(unit);
   }
   function setHeight(value) {
     values.z = Math.round(Math.max(0, Math.min(90, value)) / 5) * 5;
@@ -160,18 +187,10 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     apply(); onEditEnd();
   });
   listen(zero, 'click', () => { Object.assign(values, { x: 0, y: 0, r: 0, z: values.z, rx: 0, ry: 0 }); apply(); onEditEnd(); });
-  function setExpanded(open) {
-    content.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.hidden = open;
-    element.classList.toggle('is-expanded', open);
-    endDrag();
-    endPadDrag();
-    refresh();
-    (open ? element.querySelector('.body-pose-minimize') : toggle).focus({ preventScroll: true });
-  }
-  listen(toggle, 'click', () => setExpanded(true));
-  listen(element.querySelector('.body-pose-minimize'), 'click', () => setExpanded(false));
+  const visibility = createPosePanelVisibility({
+    element, signal: abort.signal,
+    finishInteraction: () => { endDrag(); endPadDrag(); },
+  });
   const ray = new Raycaster(), pointer = new Vector2();
   function setRay(event) {
     const rect = canvas.getBoundingClientRect();
@@ -208,12 +227,14 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   }, { capture: true });
   refresh();
   return {
+    setActive: visibility.setActive,
+    setSaveStatus(text) { saveState.textContent = text; },
     get isDragging() { return Boolean(drag); },
     syncFrame(frame) {
       const body = frame?.editMode === 'body';
       Object.assign(values, { x: 0, y: 0, r: 0, z: 30, rx: 0, ry: 0 }, body ? frame.bodyPose : {});
       for (const key of ['x', 'y', 'r', 'rx', 'ry']) values[key] = Math.round(values[key]);
-      status.textContent = body ? '' : '当前为原始角度帧；切换为身体姿态帧后可编辑。';
+      status.textContent = body ? '' : '当前不是身体姿态帧；切换为身体姿态帧后可编辑。';
       status.hidden = body;
       refresh();
     },

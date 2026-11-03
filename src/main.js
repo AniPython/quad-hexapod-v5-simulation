@@ -50,6 +50,11 @@ let bodyPosePanel = null;
 let footPosePanel = null;
 let poseEditable = false;
 let currentFrameMode = 'servo';
+function syncPosePanelVisibility() {
+  const visible = !document.querySelector('#timeline-panel').hidden;
+  bodyPosePanel?.setActive(visible && currentFrameMode === 'body');
+  footPosePanel?.setActive(visible && currentFrameMode === 'foot');
+}
 const timelinePanel = createTimelinePanel({
   onEditModeChange: (editable) => {
     poseEditable = editable;
@@ -57,13 +62,16 @@ const timelinePanel = createTimelinePanel({
     bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
     footPosePanel?.setEditable(editable && currentFrameMode === 'foot');
   },
-  onFrameEditState: ({ editable, frame }) => {
+  onFrameEditState: ({ editable, frame, saveStatus }) => {
     currentFrameMode = frame?.editMode ?? 'servo';
     servoPanel?.setEditable(editable && currentFrameMode === 'servo');
+    bodyPosePanel?.setSaveStatus(saveStatus);
+    footPosePanel?.setSaveStatus(saveStatus);
     bodyPosePanel?.syncFrame(frame);
     footPosePanel?.syncFrame(frame);
     bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
     footPosePanel?.setEditable(editable && currentFrameMode === 'foot');
+    syncPosePanelVisibility();
   },
   onTemporaryActionActivate: () => {
     servoPanel?.clearPoseSelection();
@@ -111,6 +119,7 @@ function setActionMode(mode, pause = true) {
   oscillatorActionPanel.hidden = keyframesActive;
   document.querySelector('#timeline-panel').hidden = !keyframesActive;
   document.querySelector('#custom-gait-panel').hidden = keyframesActive;
+  syncPosePanelVisibility();
   actionModeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.actionMode === mode)));
 }
 actionModeButtons.forEach((button) => button.addEventListener('click', () => setActionMode(button.dataset.actionMode)));
@@ -219,6 +228,7 @@ footPosePanel = createFootPosePanel({
   },
   onEditEnd: () => timelinePanel.endPoseEdit(),
 });
+syncPosePanelVisibility();
 let jointsReady = false;
 let disposed = false;
 let robotJoints = new Map();

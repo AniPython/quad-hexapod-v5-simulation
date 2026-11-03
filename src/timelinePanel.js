@@ -44,10 +44,25 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   frameMode.id = 'keyframe-edit-mode';
   frameMode.className = 'frame-type-switch';
   frameMode.setAttribute('aria-label', '关键帧编辑类型');
-  frameMode.innerHTML = '<option value="servo">原始角度</option>'
+  frameMode.innerHTML = '<option value="servo">关节角度</option>'
     + (activeRobot.id === 'quad' ? '<option value="body">身体姿态</option>' : '')
-    + '<option value="foot">足尖坐标</option>';
-  resetFrame.after(frameMode);
+    + '<option value="foot">足尖位置</option>';
+  const modeBar = document.createElement('div');
+  modeBar.className = 'frame-mode-bar';
+  modeBar.innerHTML = '<span class="frame-mode-caption">当前帧编辑方式</span><div class="frame-mode-buttons" role="group" aria-label="当前帧编辑方式"></div>';
+  const modeButtons = [...frameMode.options].map(option => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = option.textContent;
+    button.dataset.mode = option.value;
+    modeBar.querySelector('.frame-mode-buttons').append(button);
+    return button;
+  });
+  modeBar.append(frameMode);
+  const frameSaveStatus = document.createElement('p');
+  frameSaveStatus.className = 'frame-save-status';
+  frameSaveStatus.setAttribute('role', 'status');
+  resetFrame.after(modeBar, frameSaveStatus);
   const frameModeConfirm = document.createElement('dialog');
   frameModeConfirm.id = 'frame-mode-confirm';
   frameModeConfirm.className = 'load-motion-confirm';
@@ -339,8 +354,22 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const bodyMode = draft?.editMode === 'body';
     frameMode.value = draft?.editMode ?? 'servo';
     frameMode.disabled = !editable || !draft || status === 'playing';
-    resetFrame.title = bodyMode ? '恢复身体姿态基准，X/Y/RX/RY/RZ 归零' : '将所选帧的全部舵机复位到 90°';
-    onFrameEditState({ editable: editable && status !== 'playing', frame: draft });
+    resetFrame.title = bodyMode ? '重置姿态偏移：X/Y/RX/RY/RZ 归零，保留基准腿角' : '将所选帧的全部舵机复位到 90°';
+    modeButtons.forEach(button => {
+      button.disabled = frameMode.disabled;
+      button.setAttribute('aria-pressed', String(button.dataset.mode === frameMode.value));
+    });
+    const frameLabel = sourceExists
+      ? `第 ${keyframes.findIndex(frame => frame.time === selectedTime) + 1} 帧 · ${selectedTime} ms`
+      : `新姿态 · ${at} ms`;
+    const saveLabel = !editable ? '预览模式' : !sourceExists ? '尚未插入关键帧'
+      : edit?.dirty ? (autoSave.checked ? '有未保存修改 · 编辑结束后自动写入' : '有未保存修改 · 点击“应用修改”')
+      : '已写入当前帧';
+    const saveStatus = `${frameLabel} · ${saveLabel}`;
+    frameSaveStatus.textContent = saveStatus;
+    frameSaveStatus.dataset.dirty = String(editable && (!sourceExists || Boolean(edit?.dirty)));
+    frameSaveStatus.title = '写入关键帧不等于导出文件；请使用保存动作导出。';
+    onFrameEditState({ editable: editable && status !== 'playing', frame: draft, saveStatus });
   }
   function action(fn) {
     if (!timeline) return;
@@ -458,7 +487,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       if (editor.finishEdit(autoSave.checked)) showMessage('已自动保存当前关键帧修改，可撤销。');
     });
   }
-  listen(autoSave, 'change', finishEdit);
+  listen(autoSave, 'change', () => { finishEdit(); render(); });
   for (const input of [draftTime, draftName]) listen(input, 'blur', finishEdit);
   listen(draftTime, 'input', () => action(() => editor.setDraft('time', draftTime.value.trim() ? Number(draftTime.value) : null)));
   listen(draftName, 'input', () => action(() => editor.setDraft('name', draftName.value)));
@@ -491,6 +520,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(redo, 'click', () => action(() => editor.redo()));
   listen(copy, 'click', () => action(() => { editor.copy(); showMessage('已复制所选帧姿态，可在播放头处粘贴。'); }));
   listen(paste, 'click', () => action(() => { editor.paste(); showMessage('已在播放头处粘贴关键帧。'); }));
+  modeButtons.forEach(button => listen(button, 'click', () => {
+    frameMode.value = button.dataset.mode;
+    frameMode.dispatchEvent(new Event('change'));
+  }));
   listen(frameMode, 'change', () => action(() => {
     if (!editable || frameMode.disabled) return;
     const draft = editor.getState().draft;
@@ -503,8 +536,9 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       return;
     }
     pendingFrameMode = { id: draft.id, from: draft.editMode, to };
+    frameModeConfirm.dataset.targetMode = to;
     frameModeConfirm.querySelector('p').firstElementChild.textContent = to === 'body'
-      ? '切换为身体姿态帧将恢复基准姿态，身体坐标归零。'
+      ? '切换为身体姿态帧将重置当前帧姿态：基准腿角恢复为 30°，平移和旋转归零。可以撤销。'
       : '切换后保留当前舵机角度，但身体姿态参数将清除。可以撤销。';
     frameModeConfirm.showModal();
   }));
@@ -854,7 +888,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       listeners.abort();
       frameModeConfirm.close();
       frameModeConfirm.remove();
-      frameMode.remove();
+      modeBar.remove();
+      frameSaveStatus.remove();
       timeline?.pause();
       timeline = null;
     },

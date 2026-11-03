@@ -1,3 +1,4 @@
+import { createPosePanelVisibility } from './posePanelVisibility.js';
 import { Plane, Raycaster, Vector2, Vector3, Quaternion } from 'three';
 import { activeRobot } from './robotProfile.js';
 import { servoGroups } from './robotConfig.js';
@@ -18,12 +19,15 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
     <p>${activeRobot.id === 'quad' ? 'X 向前 · Y 向左 · Z 向上' : 'X 向右 · Y 向前 · Z 向上'}</p>
     <p class="body-pose-status" role="status">每腿两个自由度，不可达目标会取近似位置。</p></div>`;
   document.querySelector('#app').append(element);
-  const select = element.querySelector('select'), inputs = [...element.querySelectorAll('input[type=number]')], status = element.querySelector('[role=status]');
+  const select = element.querySelector('select'), inputs = [...element.querySelectorAll('input[type=number]')], status = element.querySelector('.body-pose-status');
   const ranges = [...element.querySelectorAll('input[type=range]')];
   let sliderEdit = null;
-  const toggle = element.querySelector('.body-pose-toggle');
+  const saveState = document.createElement('p');
+  saveState.className = 'pose-save-state';
+  saveState.setAttribute('role', 'status');
+  saveState.title = '写入关键帧不等于导出文件';
+  element.querySelector('.body-pose-titlebar').after(saveState);
   const content = element.querySelector('#foot-pose-content');
-  const minimize = element.querySelector('.body-pose-minimize');
   const abort = new AbortController();
   const listen = (node, type, fn, options = {}) => node.addEventListener(type, fn, { ...options, signal: abort.signal });
   let controller = null, editable = false, drag = null, pose = null;
@@ -58,17 +62,10 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
     refresh();
     status.textContent = `${result.error > 1 ? '近似位置' : '已到达'} · 足尖误差 ${result.error.toFixed(2)} mm；数值框显示求解位置，拖动中的滑块显示目标。`;
   }
-  function setExpanded(open) {
-    finishSlider();
-    endDrag();
-    content.hidden = !open;
-    toggle.hidden = open;
-    toggle.setAttribute('aria-expanded', String(open));
-    element.classList.toggle('is-expanded', open);
-    (open ? minimize : toggle).focus({ preventScroll: true });
-  }
-  listen(toggle, 'click', () => setExpanded(true));
-  listen(minimize, 'click', () => setExpanded(false));
+  const visibility = createPosePanelVisibility({
+    element, signal: abort.signal,
+    finishInteraction: () => { finishSlider(); endDrag(); },
+  });
   listen(select, 'change', refresh);
   function finishSlider() {
     if (!sliderEdit) return;
@@ -146,10 +143,12 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
   }, { capture: true });
   listen(window, 'blur', endDrag);
   return {
+    setActive: visibility.setActive,
+    setSaveStatus(text) { saveState.textContent = text; },
     get isDragging() { return Boolean(drag); },
     connect(value) { controller = value; pose = value.getServoAngles(); refresh(); },
     syncFrame(frame) { if (frame) pose = frame.servos; refresh(); },
-    setEditable(value) { editable = value; element.hidden = !value; if (!value) { finishSlider(); endDrag(); } refresh(); },
+    setEditable(value) { editable = value; if (!value) { finishSlider(); endDrag(); } refresh(); },
     dispose() { finishSlider(); endDrag(); abort.abort(); element.remove(); },
   };
 }
