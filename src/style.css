@@ -150,7 +150,7 @@ canvas {
 #timeline-panel button:disabled, #timeline-panel select:disabled, #custom-gait-panel button:disabled, #custom-gait-panel select:disabled { opacity: 0.45; cursor: default; }
 #timeline-panel button:focus-visible, #timeline-panel input:focus-visible, #timeline-panel select:focus-visible, #custom-gait-panel :focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 .timeline-tool-group { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.timeline-tool-group label { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.timeline-tool-group label, .frame-mode-confirm-toggle { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .timeline-position { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: #64748b; line-height: 1.6; }
 .timeline-position { margin: 2px 0 6px; }
 #timeline-position { color: #334155; font-variant-numeric: tabular-nums; }
@@ -437,8 +437,6 @@ canvas {
 #foot-pose-content .servo-slider-track input:not(:disabled)::-moz-range-track { background: #dbeafe; border-color: #93c5fd; }
 /* Compact pose inspector and explicit frame editing state. */
 .frame-mode-bar { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.frame-mode-confirm-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: #475569; font-size: 12px; white-space: nowrap; cursor: pointer; }
-#timeline-panel .frame-mode-confirm-toggle input { width: 14px; height: 14px; margin: 0; accent-color: #64748b; cursor: pointer; }
 .frame-mode-caption { font-size: 11px; color: #64748b; }
 .frame-mode-buttons { display: flex; padding: 3px; gap: 2px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f1f5f9; }
 #timeline-panel .frame-mode-buttons button { padding: 5px 9px; border: 0; border-radius: 5px; background: transparent; color: #475569; box-shadow: none; }
@@ -483,3 +481,13 @@ canvas.joint-dragging { cursor: grabbing; }
 
 canvas.body-draggable, canvas.foot-draggable { cursor: grab; }
 canvas.body-dragging, canvas.foot-dragging { cursor: grabbing; }
+
+/* Three compact rows: frame actions, editing/playback tools, and feedback. */
+#timeline-panel .timeline-controls { flex-direction: column; align-items: stretch; gap: 6px; }
+#timeline-panel .keyframe-controls { margin-right: 0; gap: 6px; }
+.timeline-secondary-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.timeline-edit-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+#timeline-panel .transport-controls { margin-left: auto; gap: 6px; }
+.timeline-feedback { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 16px; margin-top: 5px; }
+.timeline-feedback .frame-save-status { flex-basis: auto; margin: 0; }
+#timeline-panel .timeline-feedback #timeline-message { margin: 0; font-size: 11px; line-height: 1.5; }

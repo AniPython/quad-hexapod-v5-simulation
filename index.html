@@ -112,32 +112,38 @@
           <button id="keyframe-paste" type="button" title="粘贴到播放头 Ctrl+V" disabled>粘贴帧</button>
           <button id="keyframe-array-open" type="button" title="查看或编辑所选帧的角度数组" disabled>帧数组</button>
           <button id="keyframe-reset-all" type="button" title="将所选帧的全部舵机复位到 90°" disabled>复位当前帧</button>
-          <button id="timeline-undo" class="timeline-history-button" type="button" title="撤销 Ctrl+Z" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7" /></svg></button>
-          <button id="timeline-redo" class="timeline-history-button" type="button" title="反撤销 Ctrl+Y / Ctrl+Shift+Z" aria-label="反撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg></button>
-          <div class="timeline-tool-group" aria-label="吸附与网格">
-            <label title="输入完成离开输入框、拖动结束后自动应用当前帧修改"><input id="keyframe-auto-save" type="checkbox" checked /> 自动保存</label>
-            <label><input id="timeline-snap" type="checkbox" checked /> 吸附</label>
-            <label for="timeline-step">网格</label>
-            <select id="timeline-step"><option value="10">10ms</option><option value="50">50ms</option><option value="100" selected>100ms</option><option value="200">200ms</option><option value="500">500ms</option></select>
-            <input id="timeline-fixed-interval" type="number" min="1" step="1" value="500" aria-label="固定帧间隔，毫秒" title="相邻关键帧的时间间隔（正整数毫秒）" />
-            <span>ms</span>
-            <button id="timeline-apply-interval" type="button" title="保持第一帧时间不变，统一所有相邻帧的时间间隔" disabled>固定间隔</button>
+        </div>
+        <div class="timeline-secondary-controls">
+          <div class="timeline-edit-tools">
+            <button id="timeline-undo" class="timeline-history-button" type="button" title="撤销 Ctrl+Z" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7" /></svg></button>
+            <button id="timeline-redo" class="timeline-history-button" type="button" title="反撤销 Ctrl+Y / Ctrl+Shift+Z" aria-label="反撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg></button>
+            <div class="timeline-tool-group" aria-label="吸附与网格">
+              <label title="输入完成离开输入框、拖动结束后自动应用当前帧修改"><input id="keyframe-auto-save" type="checkbox" checked /> 自动保存</label>
+              <label><input id="timeline-snap" type="checkbox" checked /> 吸附</label>
+              <label for="timeline-step">网格</label>
+              <select id="timeline-step"><option value="10">10ms</option><option value="50">50ms</option><option value="100" selected>100ms</option><option value="200">200ms</option><option value="500">500ms</option></select>
+              <input id="timeline-fixed-interval" type="number" min="1" step="1" value="500" aria-label="固定帧间隔，毫秒" title="相邻关键帧的时间间隔（正整数毫秒）" />
+              <span>ms</span>
+              <button id="timeline-apply-interval" type="button" title="保持第一帧时间不变，统一所有相邻帧的时间间隔" disabled>固定间隔</button>
+            </div>
+          </div>
+          <div class="transport-controls">
+            <button id="timeline-play" type="button" disabled>播放</button>
+            <button id="timeline-pause" type="button" disabled>暂停</button>
+            <button id="timeline-stop" type="button" disabled>停止</button>
+            <label><input id="timeline-loop" type="checkbox" disabled /> 循环</label>
+            <label for="timeline-speed">速度</label>
+            <select id="timeline-speed" disabled>
+              <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option><option value="1.5">1.5×</option>
+              <option value="2">2×</option><option value="4">4×</option>
+            </select>
           </div>
         </div>
-        <div class="transport-controls">
-          <button id="timeline-play" type="button" disabled>播放</button>
-          <button id="timeline-pause" type="button" disabled>暂停</button>
-          <button id="timeline-stop" type="button" disabled>停止</button>
-          <label><input id="timeline-loop" type="checkbox" disabled /> 循环</label>
-          <label for="timeline-speed">速度</label>
-          <select id="timeline-speed" disabled>
-            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option><option value="1.5">1.5×</option>
-            <option value="2">2×</option><option value="4">4×</option>
-          </select>
-        </div>
       </div>
-      <p id="timeline-message" class="info" role="status">正在加载机器人…</p>
+      <div class="timeline-feedback">
+        <p id="timeline-message" class="info" role="status">正在加载机器人…</p>
+      </div>
     </section>
     <section id="custom-gait-panel" aria-labelledby="custom-gait-title" hidden>
       <div class="timeline-toolbar">

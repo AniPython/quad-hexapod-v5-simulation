@@ -68,7 +68,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const frameSaveStatus = document.createElement('p');
   frameSaveStatus.className = 'frame-save-status';
   frameSaveStatus.setAttribute('role', 'status');
-  resetFrame.after(modeBar, frameSaveStatus);
+  resetFrame.after(modeBar);
+  panel.querySelector('.timeline-feedback').prepend(frameSaveStatus);
   const frameModeConfirm = document.createElement('dialog');
   frameModeConfirm.id = 'frame-mode-confirm';
   frameModeConfirm.className = 'load-motion-confirm';
