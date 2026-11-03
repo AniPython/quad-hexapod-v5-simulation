@@ -468,6 +468,7 @@ renderer.setAnimationLoop((now) => {
     }
   }
   controls.update();
+  footPosePanel?.updateHandles();
   renderer.render(scene, camera);
 });
 

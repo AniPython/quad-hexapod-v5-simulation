@@ -1,3 +1,4 @@
+import { createFootHandles } from './footHandles.js';
 import { createPosePanelVisibility } from './posePanelVisibility.js';
 import { Plane, Raycaster, Vector2, Vector3, Quaternion } from 'three';
 import { activeRobot } from './robotProfile.js';
@@ -15,7 +16,7 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
     <div class="body-pose-sliders servo-grid">
     ${['x', 'y', 'z'].map(k => `<div class="servo-row"><div class="body-pose-name"><label for="foot-pose-${k}">${k.toUpperCase()}</label><div class="body-pose-value-controls"><input id="foot-pose-${k}" class="body-pose-number" type="number" step="0.1" data-axis="${k}" aria-label="足尖局部 ${k.toUpperCase()} 毫米"><span class="foot-pose-unit">mm</span></div></div><div class="servo-slider-track"><input type="range" min="-150" max="150" step="0.1" value="0" data-axis="${k}" aria-label="足尖局部 ${k.toUpperCase()} 毫米滑动条"><span class="servo-slider-thumb-label" aria-hidden="true"><span>0.0 mm</span></span></div></div>`).join('')}
     </div>
-    <p>拖动模型下肢，在屏幕平面移动足尖；旋转视角可改变拖动方向。坐标原点为该腿上关节轴心。</p>
+    <p>拖动足尖半透明圆球（或下肢），在屏幕平面移动足尖；旋转视角可改变拖动方向。坐标原点为该腿上关节轴心。</p>
     <p>${activeRobot.id === 'quad' ? 'X 向前 · Y 向左 · Z 向上' : 'X 向右 · Y 向前 · Z 向上'}</p>
     <p class="body-pose-status" role="status">每腿两个自由度，不可达目标会取近似位置。</p></div>`;
   document.querySelector('#app').append(element);
@@ -27,12 +28,16 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
   saveState.setAttribute('role', 'status');
   saveState.title = '写入关键帧不等于导出文件';
   element.querySelector('.body-pose-titlebar').after(saveState);
+  const handles = createFootHandles(modelRoot);
   const content = element.querySelector('#foot-pose-content');
   const abort = new AbortController();
   const listen = (node, type, fn, options = {}) => node.addEventListener(type, fn, { ...options, signal: abort.signal });
   let controller = null, editable = false, drag = null, pose = null;
   const hip = () => new Vector3(...activeRobot.pivotGeometry[`${select.value}U`][0]);
+  function updateHandles() { handles.update(Boolean(controller && editable && !element.hidden && !content.hidden)); }
+  function clearHover() { handles.highlight(null); canvas.classList.remove('foot-draggable', 'foot-dragging'); }
   function refresh() {
+    updateHandles();
     if (!pose) return;
     const p = footPosition(activeRobot, select.value, pose).sub(hip()).multiplyScalar(1000);
     inputs.forEach(input => { if (document.activeElement !== input) input.value = p[input.dataset.axis].toFixed(1); input.disabled = !editable; });
@@ -96,27 +101,38 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
   const ray = new Raycaster(), pointer = new Vector2();
   const visible = node => { for (; node; node = node.parent) if (!node.visible) return false; return true; };
   function setRay(e) {
+    updateHandles();
     const rect = canvas.getBoundingClientRect();
     pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2);
     ray.setFromCamera(pointer, camera);
   }
   function endDrag() {
+    clearHover();
     if (!drag) return;
     const previous = drag; drag = null;
     controls.enabled = previous.controlsEnabled;
     if (canvas.hasPointerCapture(previous.id)) canvas.releasePointerCapture(previous.id);
     onEditEnd();
   }
+  function pickFoot() {
+    const sphere = handles.pick(ray);
+    const hit = sphere ?? ray.intersectObject(modelRoot, true).find(h => visible(h.object));
+    if (!hit) return null;
+    const leg = activeRobot.legAssemblies.find(leg => {
+      if (sphere) return leg.name === sphere.object.userData.footLeg;
+      for (let node = hit.object; node && node !== modelRoot; node = node.parent) {
+        if (node.name === leg.lowerLimb) return true;
+      }
+      return false;
+    });
+    return leg ? { hit, leg } : null;
+  }
   listen(canvas, 'pointerdown', e => {
     if (content.hidden || !editable || !controller || e.button !== 0 || drag) return;
     setRay(e);
-    const hit = ray.intersectObject(modelRoot, true).find(h => visible(h.object));
-    if (!hit) return;
-    const leg = activeRobot.legAssemblies.find(leg => {
-      for (let n = hit.object; n && n !== modelRoot; n = n.parent) if (n.name === leg.lowerLimb) return true;
-      return false;
-    });
-    if (!leg) return;
+    const picked = pickFoot();
+    if (!picked) return;
+    const { hit, leg } = picked;
     select.value = leg.name;
     onBeforeEdit();
     pose = controller.getServoAngles(); refresh();
@@ -129,11 +145,21 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
       inverseRotation: reference.getWorldQuaternion(new Quaternion()).invert(),
       plane: new Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new Vector3()), hit.point), controlsEnabled: controls.enabled };
     controls.enabled = false;
+    handles.highlight(leg.name);
+    canvas.classList.add('foot-dragging');
     canvas.setPointerCapture(e.pointerId);
     e.stopImmediatePropagation(); e.preventDefault();
   }, { capture: true });
   listen(canvas, 'pointermove', e => {
-    if (!drag || drag.id !== e.pointerId) return;
+    if (!drag) {
+      if (content.hidden || element.hidden || !editable || !controller || e.buttons) { clearHover(); return; }
+      setRay(e);
+      const picked = pickFoot();
+      handles.highlight(picked?.leg.name ?? null);
+      canvas.classList.toggle('foot-draggable', Boolean(picked));
+      return;
+    }
+    if (drag.id !== e.pointerId) return;
     e.stopImmediatePropagation(); setRay(e);
     const point = ray.ray.intersectPlane(drag.plane, new Vector3());
     if (point) apply(point.sub(drag.start).applyQuaternion(drag.inverseRotation).add(drag.foot));
@@ -142,13 +168,15 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
     if (drag?.id === e.pointerId) { e.stopImmediatePropagation(); endDrag(); }
   }, { capture: true });
   listen(window, 'blur', endDrag);
+  listen(canvas, 'pointerleave', () => { if (!drag) clearHover(); });
   return {
-    setActive: visibility.setActive,
+    updateHandles,
+    setActive(value) { visibility.setActive(value); updateHandles(); },
     setSaveStatus(text) { saveState.textContent = text; },
     get isDragging() { return Boolean(drag); },
     connect(value) { controller = value; pose = value.getServoAngles(); refresh(); },
     syncFrame(frame) { if (frame) pose = frame.servos; refresh(); },
     setEditable(value) { editable = value; if (!value) { finishSlider(); endDrag(); } refresh(); },
-    dispose() { finishSlider(); endDrag(); abort.abort(); element.remove(); },
+    dispose() { finishSlider(); endDrag(); abort.abort(); handles.dispose(); element.remove(); },
   };
 }

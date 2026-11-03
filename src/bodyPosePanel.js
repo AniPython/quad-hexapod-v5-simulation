@@ -1,3 +1,5 @@
+import { createMeshHighlight, isWorldVisible } from './meshHighlight.js';
+import { activeRobot } from './robotProfile.js';
 import { createPosePanelVisibility } from './posePanelVisibility.js';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { solveBodyPose } from './bodyIK.js';
@@ -41,6 +43,8 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   let padPointer = null;
   const rows = new Map(), values = { x: 0, y: 0, r: 0, z: 30, rx: 0, ry: 0 };
   let controller = null, editable = false, drag = null;
+  const hover = createMeshHighlight('#9333ea');
+  function clearHover() { hover.clear(); canvas.classList.remove('body-draggable', 'body-dragging'); }
   const abort = new AbortController();
   const listen = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: abort.signal });
   for (const [key, limit, unit] of [['x', 50, 'mm'], ['y', 50, 'mm'], ['rx', 25, '°'], ['ry', 25, '°'], ['r', 25, '°']]) {
@@ -140,9 +144,11 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     refresh();
   }
   function endDrag() {
+    clearHover();
     if (!drag) return;
-    if (canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
-    drag = null;
+    const previous = drag; drag = null;
+    controls.enabled = previous.controlsEnabled;
+    if (canvas.hasPointerCapture(previous.id)) canvas.releasePointerCapture(previous.id);
     onEditEnd();
   }
   function updatePad(event) {
@@ -197,22 +203,36 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     ray.setFromCamera(pointer, camera);
   }
+  function pickBody() {
+    const hit = ray.intersectObject(modelRoot, true).find(value => isWorldVisible(value.object));
+    for (let node = hit?.object; node && node !== modelRoot; node = node.parent) {
+      if (node.name === activeRobot.bodyNode) return hit;
+    }
+    return null;
+  }
   listen(canvas, 'pointerdown', event => {
     if (content.hidden || !controller || !editable || event.button !== 0) return;
     setRay(event);
-    const hit = ray.intersectObject(modelRoot, true).find(hit => {
-      for (let node = hit.object; node; node = node.parent) if (!node.visible) return false;
-      return true;
-    });
-    // 空白处交给 OrbitControls；只有命中机器人时才接管左键拖动。
+    const hit = pickBody();
     if (!hit) return;
+    hover.set(hit.object);
+    canvas.classList.add('body-dragging');
     const plane = new Plane(new Vector3(0, 1, 0), -hit.point.y);
-    drag = { id: event.pointerId, plane, start: hit.point.clone(), values: { ...values } };
+    drag = { id: event.pointerId, plane, start: hit.point.clone(), values: { ...values }, controlsEnabled: controls.enabled };
+    controls.enabled = false;
     canvas.setPointerCapture(event.pointerId);
     event.stopImmediatePropagation(); event.preventDefault();
   }, { capture: true });
   listen(canvas, 'pointermove', event => {
-    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag) {
+      if (content.hidden || element.hidden || !editable || !controller || event.buttons) { clearHover(); return; }
+      setRay(event);
+      const hit = pickBody();
+      hover.set(hit?.object);
+      canvas.classList.toggle('body-draggable', Boolean(hit));
+      return;
+    }
+    if (event.pointerId !== drag.id) return;
     event.stopImmediatePropagation();
     setRay(event);
     const point = ray.ray.intersectPlane(drag.plane, new Vector3());
@@ -225,6 +245,8 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
     if (!drag || event.pointerId !== drag.id) return;
     event.stopImmediatePropagation(); endDrag();
   }, { capture: true });
+  listen(canvas, 'pointerleave', () => { if (!drag) clearHover(); });
+  listen(window, 'blur', endDrag);
   refresh();
   return {
     setActive: visibility.setActive,

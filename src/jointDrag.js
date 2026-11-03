@@ -1,3 +1,4 @@
+import { createMeshHighlight } from './meshHighlight.js';
 import { MathUtils, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import { activeRobot } from './robotProfile.js';
 import { robotConfig, servoGroups } from './robotConfig.js';
@@ -50,7 +51,8 @@ export function angleForPointer(frame, target, previous, camera, rect) {
 
 export function createJointDrag({ canvas, camera, controls, modelRoot, onBeforeEdit, onPose, onEditEnd }) {
   const abort = new AbortController(), ray = new Raycaster();
-  let controller = null, editable = false, drag = null, highlighted = null;
+  let controller = null, editable = false, drag = null;
+  const hover = createMeshHighlight('#ea580c');
   const hint = document.createElement('div');
   hint.className = 'joint-drag-hint';
   hint.hidden = true;
@@ -60,24 +62,7 @@ export function createJointDrag({ canvas, camera, controls, modelRoot, onBeforeE
     for (let node = object; node; node = node.parent) if (!node.visible) return false;
     return true;
   };
-  function highlight(object) {
-    if (highlighted?.object === object) return;
-    if (highlighted) {
-      highlighted.object.material = highlighted.original;
-      highlighted.copies.forEach(material => material.dispose());
-      highlighted = null;
-    }
-    if (!object?.material) return;
-    const original = object.material;
-    const copies = (Array.isArray(original) ? original : [original]).map(material => {
-      const copy = material.clone();
-      if (copy.emissive) { copy.emissive.set('#2563eb'); copy.emissiveIntensity = 0.6; }
-      else copy.color?.set('#60a5fa');
-      return copy;
-    });
-    object.material = Array.isArray(original) ? copies : copies[0];
-    highlighted = { object, original, copies };
-  }
+  const highlight = hover.set;
   function clearHover() { highlight(null); hint.hidden = true; canvas.classList.remove('joint-draggable', 'joint-dragging'); }
   function pick(event) {
     const rect = canvas.getBoundingClientRect();
