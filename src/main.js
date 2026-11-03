@@ -13,6 +13,7 @@ import { createGaitPanel } from './gaitPanel.js';
 import { createOscillator } from './oscillator.js';
 import { createCustomGaitPanel } from './customGaitPanel.js';
 import { createFootPosePanel } from './footPosePanel.js';
+import { createJointDrag } from './jointDrag.js';
 import { createBodyPosePanel } from './bodyPosePanel.js';
 import './style.css';
 
@@ -26,6 +27,7 @@ const physicsSwitch = document.querySelector('#physics-enabled');
 function switchPhysics() {
   if (!simulation) return;
   pausePlayers();
+  jointDrag?.finish();
   simulation.setEnabled(physicsSwitch.checked);
   collisionButton.disabled = !simulation.enabled;
   collisionButton.setAttribute('aria-pressed', 'false');
@@ -48,22 +50,28 @@ collisionButton.addEventListener('click', toggleColliders);
 let servoPanel = null;
 let bodyPosePanel = null;
 let footPosePanel = null;
+let jointDrag = null;
+let jointDragEditable = false;
 let poseEditable = false;
 let currentFrameMode = 'servo';
 function syncPosePanelVisibility() {
   const visible = !document.querySelector('#timeline-panel').hidden;
   bodyPosePanel?.setActive(visible && currentFrameMode === 'body');
   footPosePanel?.setActive(visible && currentFrameMode === 'foot');
+  jointDrag?.setEditable(visible && jointDragEditable && currentFrameMode === 'servo');
 }
 const timelinePanel = createTimelinePanel({
   onEditModeChange: (editable) => {
     poseEditable = editable;
+    jointDragEditable = editable;
+    syncPosePanelVisibility();
     servoPanel?.setEditable(editable && currentFrameMode === 'servo');
     bodyPosePanel?.setEditable(editable && currentFrameMode === 'body');
     footPosePanel?.setEditable(editable && currentFrameMode === 'foot');
   },
   onFrameEditState: ({ editable, frame, saveStatus }) => {
     currentFrameMode = frame?.editMode ?? 'servo';
+    jointDragEditable = editable;
     servoPanel?.setEditable(editable && currentFrameMode === 'servo');
     bodyPosePanel?.setSaveStatus(saveStatus);
     footPosePanel?.setSaveStatus(saveStatus);
@@ -228,6 +236,15 @@ footPosePanel = createFootPosePanel({
   },
   onEditEnd: () => timelinePanel.endPoseEdit(),
 });
+jointDrag = createJointDrag({
+  canvas: renderer.domElement, camera, controls, modelRoot,
+  onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
+  onPose: (angles, name, angle) => {
+    servoPanel.syncAngles(angles, `拖动关节 · ${name}：${angle.toFixed(1)}°`);
+    timelinePanel.poseEdited();
+  },
+  onEditEnd: () => timelinePanel.endPoseEdit(),
+});
 syncPosePanelVisibility();
 let jointsReady = false;
 let disposed = false;
@@ -349,6 +366,7 @@ loader.load(
         timelinePanel.connect(timeline);
         bodyPosePanel?.connect(servoController);
         footPosePanel.connect(servoController);
+        jointDrag.connect(servoController);
         oscillator = createOscillator(servoController, {
           onBeforeApply: () => {
             timeline.pause();
@@ -389,7 +407,8 @@ loader.load(
       } catch (error) {
         if (disposed) return;
         physicsStatus.textContent = '物理关节初始化失败，请刷新重试。';
-        simulation?.dispose();
+        jointDrag?.dispose();
+    simulation?.dispose();
         simulation = null;
         physics = null;
         servoPanel.fail('物理关节未就绪，暂不可控制。');
@@ -436,7 +455,7 @@ renderer.setAnimationLoop((now) => {
   });
   if (physics) {
     const p = simulation.getBodyPosition();
-    if (previousBodyPosition && !bodyPosePanel?.isDragging && !footPosePanel?.isDragging) {
+    if (previousBodyPosition && !bodyPosePanel?.isDragging && !footPosePanel?.isDragging && !jointDrag?.isDragging) {
       const delta = new THREE.Vector3(p.x - previousBodyPosition.x, 0, p.z - previousBodyPosition.z);
       camera.position.add(delta); controls.target.add(delta);
     }
@@ -459,6 +478,7 @@ if (import.meta.hot) {
     robotSelection.dispose();
     collisionButton.removeEventListener('click', toggleColliders);
     physicsSwitch.removeEventListener('change', switchPhysics);
+    jointDrag?.dispose();
     simulation?.dispose();
     simulation = null;
     physics = null;

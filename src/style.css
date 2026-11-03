@@ -472,3 +472,8 @@ canvas {
 
 .body-pose-panel .servo-slider-track input { height: 26px; }
 .body-pose-panel .body-pose-value-controls > * { order: 0; }
+
+canvas.joint-draggable { cursor: grab; }
+canvas.joint-dragging { cursor: grabbing; }
+.joint-drag-hint { position: fixed; z-index: 50; pointer-events: none; padding: 6px 9px; border: 1px solid #93c5fd; border-radius: 6px; background: #eff6ff; color: #1e40af; box-shadow: 0 2px 8px #0f172a20; font-size: 12px; white-space: nowrap; }
+.joint-drag-hint[hidden] { display: none; }
