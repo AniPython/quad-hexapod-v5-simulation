@@ -43,7 +43,7 @@ export function createBodyPosePanel({ camera, controls, canvas, modelRoot, onBef
   let padPointer = null;
   const rows = new Map(), values = { x: 0, y: 0, r: 0, z: 30, rx: 0, ry: 0 };
   let controller = null, editable = false, drag = null;
-  const hover = createMeshHighlight('#9333ea');
+  const hover = createMeshHighlight('#2563eb');
   function clearHover() { hover.clear(); canvas.classList.remove('body-draggable', 'body-dragging'); }
   const abort = new AbortController();
   const listen = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: abort.signal });

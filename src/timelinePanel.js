@@ -45,8 +45,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   frameMode.className = 'frame-type-switch';
   frameMode.setAttribute('aria-label', '关键帧编辑类型');
   frameMode.innerHTML = '<option value="servo">关节角度</option>'
-    + (activeRobot.id === 'quad' ? '<option value="body">身体姿态</option>' : '')
-    + '<option value="foot">足尖位置</option>';
+    + '<option value="foot">足尖位置</option>'
+    + (activeRobot.id === 'quad' ? '<option value="body">身体姿态</option>' : '');
   const modeBar = document.createElement('div');
   modeBar.className = 'frame-mode-bar';
   modeBar.innerHTML = '<span class="frame-mode-caption">当前帧编辑方式</span><div class="frame-mode-buttons" role="group" aria-label="当前帧编辑方式"></div>';
@@ -279,8 +279,11 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         button.dataset.time = String(frame.time);
         button.dataset.editMode = frame.editMode;
         button.dataset.frameId = frame.id;
-        button.title = `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖坐标' : '原始角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，拖动改时间，Alt 拖动复制`;
-        button.setAttribute('aria-label', `预览 ${frame.name ? `${frame.name}，` : ''}${frame.time} 毫秒关键帧`);
+        const divider = frame.editMode === 'body' ? 'M3 16H29 M16 3V29'
+          : frame.editMode === 'foot' ? 'M3 16H29' : '';
+        button.innerHTML = `<svg class="keyframe-symbol" viewBox="0 0 32 32" aria-hidden="true"><path class="keyframe-diamond" d="M16 2L30 16L16 30L2 16Z"/>${divider ? `<path class="keyframe-divider" d="${divider}"/>` : ''}</svg>`;
+        button.title = `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，拖动改时间，Alt 拖动复制`;
+        button.setAttribute('aria-label', `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'}，预览 ${frame.name ? `${frame.name}，` : ''}${frame.time} 毫秒关键帧`);
         markers.appendChild(button);
       }
       markerSignature = signature;

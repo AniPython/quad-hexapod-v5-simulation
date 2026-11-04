@@ -20,7 +20,7 @@ export function createFootHandles(modelRoot) {
   group.name = 'FootEditHandles'; group.visible = false;
   const geometry = new SphereGeometry(0.007, 20, 14);
   const handles = activeRobot.legAssemblies.map(leg => {
-    const material = new MeshBasicMaterial({ color: '#fb923c', transparent: true,
+    const material = new MeshBasicMaterial({ color: '#60a5fa', transparent: true,
       opacity: 0.3, depthWrite: false, depthTest: false });
     const mesh = new Mesh(geometry, material);
     mesh.userData.footLeg = leg.name;
@@ -34,7 +34,7 @@ export function createFootHandles(modelRoot) {
     hovered = leg;
     for (const handle of handles) {
       const selected = handle.userData.footLeg === leg;
-      handle.material.color.set(selected ? '#ea580c' : '#fb923c');
+      handle.material.color.set(selected ? '#2563eb' : '#60a5fa');
       handle.material.opacity = selected ? 0.7 : 0.3;
     }
   }
