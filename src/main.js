@@ -140,8 +140,9 @@ function onPlaybackShortcut(event) {
     || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   if (document.querySelector('dialog[open], [role="dialog"]:not([hidden])')) return;
   const target = event.target;
-  if (target.isContentEditable || target.closest('input, textarea, select, a, [role="textbox"]')) return;
   const prefix = activeActionMode === 'keyframes' ? 'timeline' : 'gait-timeline';
+  const isTimelineScrub = target === document.getElementById(`${prefix}-scrub`);
+  if (target.isContentEditable || (!isTimelineScrub && target.closest('input, textarea, select, a, [role="textbox"]'))) return;
   const play = document.querySelector(`#${prefix}-play`);
   const pause = document.querySelector(`#${prefix}-pause`);
   // Preserve native Space activation for unrelated buttons and checkboxes.
