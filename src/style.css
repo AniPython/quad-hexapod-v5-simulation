@@ -508,3 +508,6 @@ canvas.body-dragging, canvas.foot-dragging { cursor: grabbing; }
 .keyframe-divider { fill: none; stroke: #fff; stroke-opacity: .95; stroke-width: 1.6; stroke-linecap: round; }
 #timeline-panel .keyframe-marker:hover:not(:disabled) .keyframe-diamond { fill: #5593e6; stroke: #2563eb; }
 #timeline-panel .keyframe-marker[aria-pressed="true"] .keyframe-diamond { fill: #2563eb; stroke: #1d4ed8; }
+
+.timeline-selection-box { position: absolute; z-index: 8; border: 1px solid #3b82f6; background: rgb(59 130 246 / 12%); pointer-events: none; box-sizing: border-box; }
+#timeline-panel .keyframe-marker.is-group-conflict .keyframe-diamond { fill: #ef4444; stroke: #b91c1c; }

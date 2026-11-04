@@ -4,6 +4,20 @@ import { bodyBasePose, createBodyBasePose } from './bodyIK.js';
 const clone = (value) => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+export function planFrameMove(frames, ids, delta) {
+  const selected = new Set(ids);
+  if (!selected.size || !Number.isSafeInteger(delta)) throw new Error('请选择关键帧并使用整数毫秒偏移');
+  if ([...selected].some(id => !frames.some(frame => frame.id === id))) throw new Error('所选关键帧已不存在');
+  const occupied = new Set();
+  return frames.map(frame => {
+    const time = frame.time + (selected.has(frame.id) ? delta : 0);
+    if (!Number.isSafeInteger(time) || time < 0) throw new Error('移动后的帧时间超出有效范围');
+    if (occupied.has(time)) throw new Error(`${time}ms 已有其他关键帧，整组未移动`);
+    occupied.add(time);
+    return { ...frame, time };
+  }).sort((a, b) => a.time - b.time);
+}
+
 export function snapTimelineTime(time, { enabled = true, step = 100, candidates = [], pixelsPerMs = 1 } = {}) {
   const raw = Math.max(0, Math.round(time));
   if (!enabled) return raw;
@@ -165,6 +179,22 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       }
     });
   }
+  function moveMany(ids, delta) {
+    const action = JSON.parse(timeline.exportJSON());
+    action.keyframes = planFrameMove(action.keyframes, ids, delta);
+    if (!delta) return;
+    const selected = new Set(ids), time = timeline.getState().time;
+    transact(() => {
+      if (draft?.sourceTime !== null && selected.has(draft?.id)) {
+        if (draft.time === draft.sourceTime) draft.time += delta;
+        draft.sourceTime += delta;
+        draft.anchorTime += delta;
+      }
+      timeline.replaceAction(action);
+      timeline.seek(time, { allowBeyondEnd: true });
+      if (draft) timeline.previewPose(draft.servos);
+    });
+  }
   function getState() {
     return { draft: clone(draft), dirty: dirty(),
       canUndo: undoStack.length > 0 || gesture !== null, canRedo: redoStack.length > 0,
@@ -231,7 +261,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
         timeline.previewPose(draft.servos);
       });
     },
-    getState, navigate, beginGesture, endGesture, finishEdit, beforePoseEdit, poseEdited, setDraft, apply, insert, move, saveFramePose, setFixedInterval,
+    getState, navigate, beginGesture, endGesture, finishEdit, beforePoseEdit, poseEdited, setDraft, apply, insert, move, moveMany, saveFramePose, setFixedInterval,
     revert() {
       if (!draft) return;
       transact(() => {

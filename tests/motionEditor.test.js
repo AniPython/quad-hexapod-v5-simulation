@@ -369,3 +369,47 @@ test('足尖帧保留角度、支持保存导入和撤销重做', () => {
   editor.setFrameMode('servo');
   assert.deepEqual(timeline.getCurrentPose(), pose(75));
 });
+
+
+test('多选整体移动允许占用组内旧时间，保留 UUID、间隔、草稿及播放头，一次撤销重做', () => {
+  const { timeline, editor, editPose } = setup();
+  timeline.addKeyframe(2000, pose(80), '组外帧');
+  editor.navigate(500);
+  editPose(75);
+  editor.setDraft('name', '待保存名称');
+  editor.endGesture();
+  const before = timeline.exportJSON();
+  const draft = editor.getState().draft;
+  const ids = timeline.getState().keyframes.slice(0, 2).map(frame => frame.id);
+  editor.moveMany(ids, 500);
+  const moved = timeline.getState().keyframes;
+  assert.deepEqual(moved.map(frame => frame.time), [500, 1000, 2000]);
+  assert.deepEqual(moved.slice(0, 2).map(frame => frame.id), ids);
+  assert.equal(editor.getState().draft.sourceTime, 1000);
+  assert.equal(editor.getState().draft.name, '待保存名称');
+  assert.deepEqual(editor.getState().draft.servos, pose(75));
+  assert.equal(timeline.getState().time, 500);
+  const after = timeline.exportJSON();
+  editor.undo();
+  assert.equal(timeline.exportJSON(), before);
+  assert.deepEqual(editor.getState().draft, draft);
+  editor.redo();
+  assert.equal(timeline.exportJSON(), after);
+});
+
+test('整组移动遇到组外冲突、负时间、丢失帧或溢出时整体拒绝，零偏移无撤销记录', () => {
+  const { timeline, editor } = setup();
+  timeline.addKeyframe(1000, pose(80));
+  const ids = timeline.getState().keyframes.slice(0, 2).map(frame => frame.id);
+  const before = timeline.exportJSON();
+  const draft = editor.getState().draft;
+  for (const delta of [500, -1, 0.5, Infinity, Number.MAX_SAFE_INTEGER]) {
+    assert.throws(() => editor.moveMany(ids, delta));
+    assert.equal(timeline.exportJSON(), before);
+    assert.deepEqual(editor.getState().draft, draft);
+  }
+  assert.throws(() => editor.moveMany(['missing'], 100));
+  assert.throws(() => editor.moveMany([], 100));
+  editor.moveMany(ids, 0);
+  assert.equal(editor.getState().canUndo, false);
+});

@@ -3,7 +3,7 @@ import { activeRobot, robotStorageKey } from './robotProfile.js';
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
 import { toPythonCode, highlightPython, downloadPython } from './pythonCode.js';
 import { robotConfig, servoPanelOrder } from './robotConfig.js';
-import { createMotionEditor, snapTimelineTime } from './motionEditor.js';
+import { createMotionEditor, snapTimelineTime, planFrameMove } from './motionEditor.js';
 import { formatFrameArray, parseFrameArray } from './frameArray.js';
 
 export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryActionActivate = () => {}, onFrameEditState = () => {} } = {}) {
@@ -125,6 +125,11 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   let displayEnd = 500;
   let pixelsPerMs = 1;
   let drag = null;
+  let selectedFrameIds = null;
+  const selectionBox = document.createElement('div');
+  selectionBox.className = 'timeline-selection-box';
+  selectionBox.hidden = true;
+  content.append(selectionBox);
   let suppressMarkerClick = false;
   let confirmAction = null;
   let frameArraySourceTime = null;
@@ -261,6 +266,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const edit = editor?.getState();
     const draft = edit?.draft;
     const selectedTime = draft?.sourceTime ?? null;
+    if (selectedFrameIds) {
+      const existing = new Set(keyframes.map(frame => frame.id));
+      selectedFrameIds = new Set([...selectedFrameIds].filter(id => existing.has(id)));
+    }
     const at = draft ? draft.time : Math.round(time);
     const validTime = Number.isSafeInteger(at) && at >= 0;
     if (document.activeElement !== draftTime) draftTime.value = at === null ? '' : String(at);
@@ -290,9 +299,11 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     }
     markers.querySelectorAll('button').forEach((button) => {
       const frameTime = Number(button.dataset.time);
-      button.style.left = `${16 + frameTime * pixelsPerMs}px`;
-      button.setAttribute('aria-pressed', String(frameTime === selectedTime));
-      button.disabled = Boolean(drag && drag.sourceTime !== frameTime);
+      const delta = drag?.groupIds?.includes(button.dataset.frameId) ? drag.targetTime - drag.sourceTime : 0;
+      button.style.left = `${16 + (frameTime + delta) * pixelsPerMs}px`;
+      button.setAttribute('aria-pressed', String(selectedFrameIds ? selectedFrameIds.has(button.dataset.frameId) : frameTime === selectedTime));
+      button.classList.toggle('is-group-conflict', Boolean(delta && drag.conflict));
+      button.disabled = Boolean(drag && !drag.selection && (drag.groupIds ? !drag.groupIds.includes(button.dataset.frameId) : drag.sourceTime !== frameTime));
     });
     const gridMs = Number(step.value);
     content.style.setProperty('--timeline-grid', `${gridMs * pixelsPerMs}px`);
@@ -331,6 +342,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     scrub.value = String(time);
     scrub.disabled = keyframes.length === 0;
     scrub.setAttribute('aria-valuetext', `${Math.round(time)} 毫秒`);
+    if (selectedFrameIds?.size > 1) position.textContent += ` · 已多选 ${selectedFrameIds.size} 帧`;
     const sourceExists = selectedTime !== null && keyframes.some((frame) => frame.time === selectedTime);
     const targetConflict = validTime && at !== selectedTime && keyframes.some((frame) => frame.time === at);
     const showTarget = editable && sourceExists && validTime && at !== selectedTime;
@@ -413,15 +425,31 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(viewport, 'scroll', () => render());
   listen(viewport, 'pointerdown', (event) => action(() => {
     if (event.button !== 0 || event.clientY > content.getBoundingClientRect().bottom) return;
+    if (drag) return;
     suppressMarkerClick = false;
     const marker = event.target.closest('button[data-time]');
+    if (editable && (event.ctrlKey || event.metaKey) && !event.altKey) {
+      editor.endGesture(); timeline.pause();
+      const current = editor.getState().draft;
+      if (!selectedFrameIds) selectedFrameIds = new Set(current?.sourceTime !== null && current?.id ? [current.id] : []);
+      const rect = content.getBoundingClientRect();
+      drag = { pointerId: event.pointerId, selection: true, markerId: marker?.dataset.frameId,
+        startX: event.clientX - rect.left, startY: event.clientY - rect.top,
+        baseSelection: new Set(selectedFrameIds), moved: false };
+      viewport.setPointerCapture(event.pointerId);
+      viewport.focus({ preventScroll: true }); event.preventDefault();
+      return;
+    }
     if (marker) {
       if (!editable) return;
       editor.endGesture();
       timeline.pause();
-      drag = { pointerId: event.pointerId, sourceTime: Number(marker.dataset.time),
+      if (event.altKey || !selectedFrameIds?.has(marker.dataset.frameId)) selectedFrameIds = null;
+      const groupIds = !event.altKey && selectedFrameIds?.size > 1 ? [...selectedFrameIds] : null;
+      drag = { pointerId: event.pointerId, groupIds, sourceTime: Number(marker.dataset.time),
         startX: event.clientX, startY: event.clientY, targetTime: Number(marker.dataset.time), duplicate: event.altKey, moved: false };
     } else {
+      selectedFrameIds = null;
       const onPlayhead = cursor.contains(event.target);
       const currentTime = timeline.getState().time;
       const offsetX = onPlayhead ? event.clientX - content.getBoundingClientRect().left - 16 - currentTime * pixelsPerMs : 0;
@@ -439,31 +467,69 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (event.clientX < rect.left + 28) viewport.scrollLeft -= 18;
     if (event.clientX > rect.right - 28) viewport.scrollLeft += 18;
     const state = timeline.getState();
+    if (drag.selection) {
+      const bounds = content.getBoundingClientRect();
+      const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+      if (Math.hypot(x - drag.startX, y - drag.startY) < 4 && !drag.moved) return;
+      drag.moved = true;
+      const left = Math.min(x, drag.startX), top = Math.min(y, drag.startY);
+      const right = Math.max(x, drag.startX), bottom = Math.max(y, drag.startY);
+      selectionBox.hidden = false;
+      Object.assign(selectionBox.style, { left: `${left}px`, top: `${top}px`, width: `${right-left}px`, height: `${bottom-top}px` });
+      selectedFrameIds = new Set(drag.baseSelection);
+      for (const frame of state.keyframes) {
+        const center = 16 + frame.time * pixelsPerMs;
+        if (center + 12 >= left && center - 12 <= right && bottom >= 26 && top <= 50) selectedFrameIds.add(frame.id);
+      }
+      render();
+      return;
+    }
     if (drag.sourceTime === null) {
       editor.navigate(pointerTime(event, state.keyframes.map(frame => frame.time), drag.offsetX));
       return;
     }
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4 && !drag.moved) return;
     drag.moved = true;
-    drag.targetTime = pointerTime(event, [state.time, ...state.keyframes.filter(frame => frame.time !== drag.sourceTime).map(frame => frame.time)]);
+    drag.targetTime = pointerTime(event, [state.time, ...state.keyframes.filter(frame => drag.groupIds ? !drag.groupIds.includes(frame.id) : frame.time !== drag.sourceTime).map(frame => frame.time)]);
+    if (drag.groupIds) {
+      const first = Math.min(...state.keyframes.filter(frame => drag.groupIds.includes(frame.id)).map(frame => frame.time));
+      drag.targetTime = Math.max(drag.targetTime, drag.sourceTime - first);
+    }
     const delta = drag.targetTime - drag.sourceTime;
-    const conflict = state.keyframes.some(frame => frame.time === drag.targetTime && (drag.duplicate || frame.time !== drag.sourceTime));
+    let conflict = state.keyframes.some(frame => frame.time === drag.targetTime && (drag.duplicate || frame.time !== drag.sourceTime));
+    if (drag.groupIds) {
+      try { planFrameMove(state.keyframes, drag.groupIds, delta); conflict = false; }
+      catch { conflict = true; }
+      drag.conflict = conflict;
+      render();
+    }
     targetMarker.hidden = false;
     targetMarker.style.left = `${16 + drag.targetTime * pixelsPerMs}px`;
     targetMarker.classList.toggle('is-conflict', conflict);
-    position.textContent = `${drag.duplicate ? '复制' : '移动'} ${drag.sourceTime} → ${drag.targetTime}ms（${delta >= 0 ? '+' : ''}${delta}ms）${conflict ? ' · 位置已占用，无法放置' : ''}`;
+    position.textContent = `${drag.groupIds ? `整体移动 ${drag.groupIds.length} 帧：` : ''}${drag.duplicate ? '复制' : '移动'} ${drag.sourceTime} → ${drag.targetTime}ms（${delta >= 0 ? '+' : ''}${delta}ms）${conflict ? ' · 位置已占用，无法放置' : ''}`;
     viewport.classList.add('is-dragging');
   }));
   function finishDrag(event, cancelled = false) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const finished = drag;
     drag = null;
-    suppressMarkerClick = finished.sourceTime !== null;
+    suppressMarkerClick = finished.selection || finished.sourceTime !== null;
+    selectionBox.hidden = true;
     if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
     viewport.classList.remove('is-dragging');
     targetMarker.classList.remove('is-conflict');
     action(() => {
-      if (!cancelled && finished.moved) {
+      if (finished.selection) {
+        if (cancelled) selectedFrameIds = finished.baseSelection;
+        else if (!finished.moved && finished.markerId) {
+          if (selectedFrameIds.has(finished.markerId)) selectedFrameIds.delete(finished.markerId);
+          else selectedFrameIds.add(finished.markerId);
+        }
+        showMessage(`已选中 ${selectedFrameIds.size} 帧；拖动选中帧可整体移动，Ctrl/Cmd 点击可增减选择。`);
+      } else if (!cancelled && finished.moved && finished.groupIds) {
+        editor.moveMany(finished.groupIds, finished.targetTime - finished.sourceTime);
+        showMessage(`已整体移动 ${finished.groupIds.length} 帧，组内间隔保持不变，可撤销。`);
+      } else if (!cancelled && finished.moved) {
         editor.move(finished.sourceTime, finished.targetTime, finished.duplicate, { preservePlayhead: true });
         showMessage(`已${finished.duplicate ? '复制' : '移动'}到 ${finished.targetTime}ms，可撤销。`);
       } else if (!cancelled && finished.sourceTime !== null) {
@@ -475,7 +541,9 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(viewport, 'pointerup', event => finishDrag(event));
   listen(viewport, 'pointercancel', event => finishDrag(event, true));
   listen(viewport, 'lostpointercapture', event => finishDrag(event, true));
+  listen(window, 'blur', () => { if (drag) finishDrag({ pointerId: drag.pointerId }, true); });
   listen(document, 'keydown', (event) => {
+    if (event.key === 'Escape' && drag) { event.preventDefault(); finishDrag({ pointerId: drag.pointerId }, true); return; }
     if (!timeline || panel.hidden || !editable || loadConfirm.open || frameModeConfirm.open || !samplePanel.hidden || !frameArrayPanel.hidden
       || event.target.closest('textarea, select, [contenteditable="true"]')
       || (event.target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(event.target.type))
@@ -650,6 +718,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (suppressed) return;
     const button = event.target.closest('button[data-time]');
     if (!button) return;
+    if (!selectedFrameIds?.has(button.dataset.frameId)) selectedFrameIds = null;
     editor.navigate(Number(button.dataset.time));
     showMessage(editable
       ? (autoSave.checked ? '已选中此帧，编辑结束后自动保存修改。' : '已选中此帧。调整姿态后点击“应用修改”写入关键帧。')
@@ -902,6 +971,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       listeners.abort();
       frameModeConfirm.close();
       frameModeConfirm.remove();
+      selectionBox.remove();
       modeBar.remove();
       frameSaveStatus.remove();
       timeline?.pause();
