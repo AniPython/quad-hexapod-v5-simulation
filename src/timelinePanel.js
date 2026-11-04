@@ -279,9 +279,9 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         button.dataset.time = String(frame.time);
         button.dataset.editMode = frame.editMode;
         button.dataset.frameId = frame.id;
-        const divider = frame.editMode === 'body' ? 'M3 16H29 M16 3V29'
-          : frame.editMode === 'foot' ? 'M3 16H29' : '';
-        button.innerHTML = `<svg class="keyframe-symbol" viewBox="0 0 32 32" aria-hidden="true"><path class="keyframe-diamond" d="M16 2L30 16L16 30L2 16Z"/>${divider ? `<path class="keyframe-divider" d="${divider}"/>` : ''}</svg>`;
+        const divider = frame.editMode === 'body' ? 'M6 16H26 M16 6V26'
+          : frame.editMode === 'foot' ? 'M6 16H26' : '';
+        button.innerHTML = `<svg class="keyframe-symbol" viewBox="0 0 32 32" aria-hidden="true"><path class="keyframe-diamond" d="M17.4 3.4L28.6 14.6Q30 16 28.6 17.4L17.4 28.6Q16 30 14.6 28.6L3.4 17.4Q2 16 3.4 14.6L14.6 3.4Q16 2 17.4 3.4Z"/>${divider ? `<path class="keyframe-divider" d="${divider}"/>` : ''}</svg>`;
         button.title = `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，拖动改时间，Alt 拖动复制`;
         button.setAttribute('aria-label', `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'}，预览 ${frame.name ? `${frame.name}，` : ''}${frame.time} 毫秒关键帧`);
         markers.appendChild(button);

@@ -503,7 +503,8 @@ canvas.body-dragging, canvas.foot-dragging { cursor: grabbing; }
 
 /* A shared blue palette; subdivisions identify the frame editing method. */
 #timeline-panel .frame-mode-buttons button[aria-pressed="false"] { color: #2563eb; }
-#timeline-panel .keyframe-marker .keyframe-symbol { position: absolute; left: 0; top: 5px; width: 30px; height: 30px; overflow: visible; pointer-events: none; }
-.keyframe-diamond { fill: #60a5fa; stroke: #2563eb; stroke-width: 1.5; stroke-linejoin: round; }
-.keyframe-divider { fill: none; stroke: #fff; stroke-width: 1.8; }
+#timeline-panel .keyframe-marker .keyframe-symbol { position: absolute; left: 2px; top: 7px; width: 26px; height: 26px; overflow: visible; pointer-events: none; filter: drop-shadow(0 1px 1px rgb(30 64 175 / 12%)); }
+.keyframe-diamond { fill: #73a7ef; stroke: #3b82d6; stroke-width: .9; stroke-linejoin: round; transition: fill .12s, stroke .12s; }
+.keyframe-divider { fill: none; stroke: #fff; stroke-opacity: .95; stroke-width: 1.6; stroke-linecap: round; }
+#timeline-panel .keyframe-marker:hover:not(:disabled) .keyframe-diamond { fill: #5593e6; stroke: #2563eb; }
 #timeline-panel .keyframe-marker[aria-pressed="true"] .keyframe-diamond { fill: #2563eb; stroke: #1d4ed8; }
