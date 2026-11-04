@@ -135,6 +135,30 @@ function setActionMode(mode, pause = true) {
 actionModeButtons.forEach((button) => button.addEventListener('click', () => setActionMode(button.dataset.actionMode)));
 setActionMode('keyframes', false);
 
+function onPlaybackShortcut(event) {
+  if (event.code !== 'Space' || event.defaultPrevented || event.isComposing
+    || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (document.querySelector('dialog[open], [role="dialog"]:not([hidden])')) return;
+  const target = event.target;
+  if (target.isContentEditable || target.closest('input, textarea, select, a, [role="textbox"]')) return;
+  const prefix = activeActionMode === 'keyframes' ? 'timeline' : 'gait-timeline';
+  const play = document.querySelector(`#${prefix}-play`);
+  const pause = document.querySelector(`#${prefix}-pause`);
+  // Preserve native Space activation for unrelated buttons and checkboxes.
+  const focusedButton = target.closest('button, [role="button"], [role="checkbox"]');
+  if (focusedButton && focusedButton !== play && focusedButton !== pause) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  const action = pause.disabled ? play : pause;
+  if (!action.disabled) action.click();
+}
+document.addEventListener('keydown', onPlaybackShortcut);
+for (const id of ['timeline-play', 'timeline-pause', 'gait-timeline-play', 'gait-timeline-pause']) {
+  const button = document.getElementById(id);
+  button.title = `${button.textContent.trim()}（空格键）`;
+  button.setAttribute('aria-keyshortcuts', 'Space');
+}
+
 const robotSelection = initializeRobotSelection({
   capture: () => {
     if (!timeline || !oscillator || !simulation) return null;
@@ -487,6 +511,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
     robotSelection.dispose();
+    document.removeEventListener('keydown', onPlaybackShortcut);
     viewportToolbar.dispose();
     axisLabels.dispose();
     collisionButton.removeEventListener('click', toggleColliders);
