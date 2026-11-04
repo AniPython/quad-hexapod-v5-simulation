@@ -273,6 +273,18 @@ export function createRobotPhysics(model, scene, {
       }
       return weighted.multiplyScalar(1 / totalMass);
     },
+    getGroundContactPoints() {
+      const points = [];
+      for (const [name, foot] of feet) {
+        world.contactPair(groundCollider, foot, manifold => {
+          for (let i = 0; i < manifold.numSolverContacts(); i++) {
+            const point = manifold.solverContactPoint(i);
+            if (point && manifold.solverContactDist(i) <= 0.001) points.push({ name, ...point });
+          }
+        });
+      }
+      return points;
+    },
     getFootContacts() {
       const contacts = [];
       for (const [name, foot] of feet) {

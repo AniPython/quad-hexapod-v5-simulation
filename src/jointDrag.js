@@ -52,7 +52,7 @@ export function angleForPointer(frame, target, previous, camera, rect) {
 export function createJointDrag({ canvas, camera, controls, modelRoot, onBeforeEdit, onPose, onEditEnd }) {
   const abort = new AbortController(), ray = new Raycaster();
   let controller = null, editable = false, drag = null;
-  const hover = createMeshHighlight('#ea580c');
+  const hover = createMeshHighlight('#2563eb');
   const hint = document.createElement('div');
   hint.className = 'joint-drag-hint';
   hint.hidden = true;

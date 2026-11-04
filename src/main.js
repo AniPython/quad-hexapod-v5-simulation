@@ -1,3 +1,5 @@
+import { createViewportToolbar } from './viewportToolbar.js';
+import { createAxisLabels } from './axisLabels.js';
 import { activeRobot, prepareRobotModel, servoCount } from './robotProfile.js';
 import { initializeRobotSelection } from './robotSelection.js';
 import * as THREE from 'three';
@@ -196,10 +198,12 @@ controls.minDistance = 1;
 controls.maxDistance = 100;
 controls.update();
 
-// 网格位于 XZ 平面；红、绿、蓝坐标轴分别代表 X、Y、Z。
+// 底层地面为 XZ；显示坐标旋转为 X 右、Y 前、Z 上，保持右手系。
 const grid = new THREE.GridHelper(4, 40, 0xa6adb7, 0xd1d6de);
 const axes = new THREE.AxesHelper(3);
+axes.rotation.x = -Math.PI / 2;
 scene.add(grid, axes);
+const axisLabels = createAxisLabels(viewport, axes, camera);
 
 // 为模型提供环境光和方向光。
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
@@ -215,6 +219,10 @@ const locomotionRoot = new THREE.Group();
 locomotionRoot.name = 'LocomotionRoot';
 scene.add(locomotionRoot);
 locomotionRoot.add(modelRoot);
+const viewportToolbar = createViewportToolbar({
+  viewport, modelRoot, scene, camera, controls, grid, axes,
+  getSimulation: () => simulation, collisionButton,
+});
 if (activeRobot.id === 'quad') {
   bodyPosePanel = createBodyPosePanel({
     camera, controls, canvas: renderer.domElement, modelRoot,
@@ -469,6 +477,8 @@ renderer.setAnimationLoop((now) => {
   }
   controls.update();
   footPosePanel?.updateHandles();
+  viewportToolbar.update();
+  axisLabels.update();
   renderer.render(scene, camera);
 });
 
@@ -477,6 +487,8 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposed = true;
     robotSelection.dispose();
+    viewportToolbar.dispose();
+    axisLabels.dispose();
     collisionButton.removeEventListener('click', toggleColliders);
     physicsSwitch.removeEventListener('change', switchPhysics);
     jointDrag?.dispose();

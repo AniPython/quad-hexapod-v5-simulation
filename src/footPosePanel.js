@@ -1,3 +1,4 @@
+import { footToDisplay, displayToFoot } from './displayCoordinates.js';
 import { createFootHandles } from './footHandles.js';
 import { createPosePanelVisibility } from './posePanelVisibility.js';
 import { Plane, Raycaster, Vector2, Vector3, Quaternion } from 'three';
@@ -17,7 +18,7 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
     ${['x', 'y', 'z'].map(k => `<div class="servo-row"><div class="body-pose-name"><label for="foot-pose-${k}">${k.toUpperCase()}</label><div class="body-pose-value-controls"><input id="foot-pose-${k}" class="body-pose-number" type="number" step="0.1" data-axis="${k}" aria-label="足尖局部 ${k.toUpperCase()} 毫米"><span class="foot-pose-unit">mm</span></div></div><div class="servo-slider-track"><input type="range" min="-150" max="150" step="0.1" value="0" data-axis="${k}" aria-label="足尖局部 ${k.toUpperCase()} 毫米滑动条"><span class="servo-slider-thumb-label" aria-hidden="true"><span>0.0 mm</span></span></div></div>`).join('')}
     </div>
     <p>拖动足尖半透明圆球（或下肢），在屏幕平面移动足尖；旋转视角可改变拖动方向。坐标原点为该腿上关节轴心。</p>
-    <p>${activeRobot.id === 'quad' ? 'X 向前 · Y 向左 · Z 向上' : 'X 向右 · Y 向前 · Z 向上'}</p>
+    <p>机身局部坐标：X 向右 · Y 向前 · Z 向上</p>
     <p class="body-pose-status" role="status">每腿两个自由度，不可达目标会取近似位置。</p></div>`;
   document.querySelector('#app').append(element);
   const select = element.querySelector('select'), inputs = [...element.querySelectorAll('input[type=number]')], status = element.querySelector('.body-pose-status');
@@ -39,7 +40,7 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
   function refresh() {
     updateHandles();
     if (!pose) return;
-    const p = footPosition(activeRobot, select.value, pose).sub(hip()).multiplyScalar(1000);
+    const p = footToDisplay(activeRobot, footPosition(activeRobot, select.value, pose).sub(hip())).multiplyScalar(1000);
     inputs.forEach(input => { if (document.activeElement !== input) input.value = p[input.dataset.axis].toFixed(1); input.disabled = !editable; });
     // A conservative bound for all foot positions: the two link lengths.
     const upper = new Vector3(...activeRobot.pivotGeometry[`${select.value}U`][0]);
@@ -85,18 +86,18 @@ export function createFootPosePanel({ camera, controls, canvas, modelRoot, onBef
       if (sliderEdit?.axis !== axis) {
         finishSlider();
         onBeforeEdit();
-        sliderEdit = { axis, target: footPosition(activeRobot, select.value, controller.getServoAngles()).sub(hip()) };
+        sliderEdit = { axis, target: footToDisplay(activeRobot, footPosition(activeRobot, select.value, controller.getServoAngles()).sub(hip())) };
       }
       sliderEdit.target[axis] = value / 1000;
-      apply(sliderEdit.target.clone().add(hip()));
+      apply(displayToFoot(activeRobot, sliderEdit.target).add(hip()));
     });
     for (const type of ['change', 'pointerup', 'pointercancel', 'blur']) listen(range, type, finishSlider);
   });
   inputs.forEach(input => listen(input, 'change', () => {
     if (!inputs.every(i => i.value.trim() && Number.isFinite(i.valueAsNumber))) { refresh(); return; }
-    const target = hip();
-    inputs.forEach(i => { target[i.dataset.axis] += i.valueAsNumber / 1000; });
-    apply(target); onEditEnd(); input.blur(); refresh();
+    const target = new Vector3();
+    inputs.forEach(i => { target[i.dataset.axis] = i.valueAsNumber / 1000; });
+    apply(displayToFoot(activeRobot, target).add(hip())); onEditEnd(); input.blur(); refresh();
   }));
   const ray = new Raycaster(), pointer = new Vector2();
   const visible = node => { for (; node; node = node.parent) if (!node.visible) return false; return true; };
