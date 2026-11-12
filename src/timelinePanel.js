@@ -364,7 +364,13 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const occupied = keyframes.some(frame => frame.time === Math.round(time));
     add.disabled = !editable;
     add.title = occupied ? `${Math.round(time)}ms 已有帧，请先移动播放头；不会覆盖已有帧` : `在 ${Math.round(time)}ms 插入当前姿态`;
-    remove.disabled = !editable || !sourceExists;
+    const selectedCount = selectedFrameIds ? selectedFrameIds.size : Number(sourceExists);
+    remove.disabled = !editable || selectedCount === 0;
+    remove.textContent = selectedCount > 1 ? `删除 ${selectedCount} 帧` : '删除此帧';
+    remove.title = '删除所选关键帧（Delete），可撤销';
+    remove.setAttribute('aria-keyshortcuts', 'Delete');
+    copy.setAttribute('aria-keyshortcuts', 'Control+C Meta+C');
+    paste.setAttribute('aria-keyshortcuts', 'Control+V Meta+V');
     revert.disabled = !editable || !edit?.dirty;
     undo.disabled = !editable || !edit?.canUndo;
     redo.disabled = !editable || !edit?.canRedo;
@@ -553,11 +559,18 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(window, 'blur', () => { if (drag) finishDrag({ pointerId: drag.pointerId }, true); });
   listen(document, 'keydown', (event) => {
     if (event.key === 'Escape' && drag) { event.preventDefault(); finishDrag({ pointerId: drag.pointerId }, true); return; }
+    if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || drag) return;
+    if (document.querySelector('dialog[open], [role="dialog"]:not([hidden]), [role="menu"]:not([hidden])')) return;
     if (!timeline || panel.hidden || !editable || loadConfirm.open || frameModeConfirm.open || !samplePanel.hidden || !frameArrayPanel.hidden
-      || event.target.closest('textarea, select, [contenteditable="true"]')
+      || event.target.isContentEditable || event.target.closest('textarea, select, [role="textbox"]')
       || (event.target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(event.target.type))
       || window.getSelection()?.toString()) return;
     const modifier = event.ctrlKey || event.metaKey;
+    if (event.key === 'Delete' && !modifier && !event.shiftKey) {
+      event.preventDefault();
+      if (!remove.disabled) action(deleteSelectedFrames);
+      return;
+    }
     if (!modifier) return;
     const key = event.key.toLowerCase();
     const commands = { z: event.shiftKey ? () => editor.redo() : () => editor.undo(),
@@ -728,10 +741,13 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(frameArrayPanel, 'keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); closeFrameArray(); }
   });
-  listen(remove, 'click', () => action(() => {
-    editor.remove();
-    showMessage('已删除所选关键帧，可撤销。');
-  }));
+  function deleteSelectedFrames() {
+    const count = editor.remove(selectedFrameIds ? [...selectedFrameIds] : null);
+    selectedFrameIds = new Set();
+    render();
+    if (count) showMessage(`已删除 ${count} 个关键帧，可一次撤销。`);
+  }
+  listen(remove, 'click', () => action(deleteSelectedFrames));
   listen(markers, 'click', (event) => action(() => {
     const suppressed = suppressMarkerClick && event.detail > 0;
     suppressMarkerClick = false;

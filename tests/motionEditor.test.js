@@ -462,3 +462,24 @@ test('多帧粘贴的后续帧冲突或时间溢出时不留下部分帧，剪�
   assert.throws(() => editor.copy([]));
   assert.throws(() => editor.copy(['missing']));
 });
+
+
+test('整组删除保留未选中帧及剪贴板，一次撤销重做，也可删除全部帧', () => {
+  const { timeline, editor } = setup();
+  timeline.addKeyframe(1200, pose(75));
+  const ids = timeline.getState().keyframes.slice(0, 2).map(frame => frame.id);
+  editor.copy(ids);
+  const before = timeline.exportJSON();
+  assert.equal(editor.remove(ids), 2);
+  assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [1200]);
+  assert.equal(editor.getState().clipboardCount, 2);
+  const after = timeline.exportJSON();
+  editor.undo(); assert.equal(timeline.exportJSON(), before);
+  editor.redo(); assert.equal(timeline.exportJSON(), after);
+  assert.throws(() => editor.remove(['missing']));
+  assert.equal(timeline.exportJSON(), after);
+  assert.equal(editor.remove([]), 0);
+  editor.remove(timeline.getState().keyframes.map(frame => frame.id));
+  assert.equal(timeline.getState().keyframes.length, 0);
+  editor.undo(); assert.equal(timeline.exportJSON(), after);
+});

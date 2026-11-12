@@ -296,14 +296,20 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
         navigate(time, selected);
       });
     },
-    remove() {
-      if (draft?.sourceTime === null || !draft) return;
+    remove(ids = null) {
+      const selected = new Set(ids ?? (draft && draft.sourceTime !== null ? [draft.id] : []));
+      if (!selected.size) return 0;
+      const action = JSON.parse(timeline.exportJSON());
+      if ([...selected].some(id => !action.keyframes.some(frame => frame.id === id))) throw new Error('所选关键帧已不存在');
+      action.keyframes = action.keyframes.filter(frame => !selected.has(frame.id));
+      const time = Math.round(timeline.getState().time);
       transact(() => {
-        const at = draft.sourceTime;
-        draft = null;
-        timeline.removeKeyframe(at);
-        navigate(Math.round(timeline.getState().time));
+        if (selected.has(draft?.id)) draft = null;
+        timeline.replaceAction(action);
+        if (!draft) navigate(time);
+        else { timeline.seek(time, { allowBeyondEnd: true }); timeline.previewPose(draft.servos); }
       });
+      return selected.size;
     },
     copy(ids = null) {
       const frames = timeline.getState().keyframes;
