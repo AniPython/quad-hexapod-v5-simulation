@@ -1,3 +1,4 @@
+import { activeRobot } from '../src/robotProfile.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMotionEditor, snapTimelineTime } from '../src/motionEditor.js';
@@ -412,4 +413,52 @@ test('整组移动遇到组外冲突、负时间、丢失帧或溢出时整体�
   assert.throws(() => editor.moveMany([], 100));
   editor.moveMany(ids, 0);
   assert.equal(editor.getState().canUndo, false);
+});
+
+
+test('多帧复制保留间隔、类型和当前草稿，粘贴生成新 UUID，整组撤销重做', () => {
+  const { timeline, editor, editPose } = setup();
+  editor.navigate(500); editor.setFrameMode('foot');
+  timeline.addKeyframe(1200, pose(80), '身体帧', { metadata: { editMode: activeRobot.id === 'quad' ? 'body' : 'servo', bodyPose: { x: 2, y: 3, r: 4, rx: 5, ry: 6, z: 30 } } });
+  editPose(75);
+  editor.setDraft('name', '复制草稿'); editor.setDraft('time', 700); editor.endGesture();
+  const originals = timeline.getState().keyframes;
+  const ids = originals.map(frame => frame.id);
+  assert.equal(editor.copy(ids.slice().reverse()), 3);
+  assert.equal(editor.getState().clipboardCount, 3);
+  editor.navigate(2000, false);
+  const before = timeline.exportJSON();
+  const pastedIds = editor.paste();
+  const pasted = timeline.getState().keyframes.filter(frame => pastedIds.includes(frame.id));
+  assert.deepEqual(pasted.map(frame => frame.time), [2000, 2500, 3200]);
+  assert.deepEqual(pasted.map(frame => frame.editMode), ['servo', 'foot', activeRobot.id === 'quad' ? 'body' : 'servo']);
+  assert.deepEqual(pasted[1].servos, pose(75));
+  assert.equal(pasted[1].name, '复制草稿');
+  assert.deepEqual(pasted[2].bodyPose, originals[2].bodyPose);
+  assert.ok(pastedIds.every(id => !ids.includes(id)));
+  const after = timeline.exportJSON();
+  editor.undo(); assert.equal(timeline.exportJSON(), before);
+  editor.redo(); assert.equal(timeline.exportJSON(), after);
+  editor.navigate(4000, false);
+  const repeatedIds = editor.paste();
+  assert.ok(repeatedIds.every(id => !ids.includes(id) && !pastedIds.includes(id)));
+});
+
+test('多帧粘贴的后续帧冲突或时间溢出时不留下部分帧，剪贴板仍可用', () => {
+  const { timeline, editor } = setup();
+  const ids = timeline.getState().keyframes.map(frame => frame.id);
+  editor.copy(ids);
+  timeline.addKeyframe(2500, pose(80));
+  editor.navigate(2000, false);
+  const before = timeline.exportJSON();
+  assert.throws(() => editor.paste(), /2500/);
+  assert.equal(timeline.exportJSON(), before);
+  assert.equal(editor.getState().clipboardCount, 2);
+  editor.navigate(Number.MAX_SAFE_INTEGER, false);
+  assert.throws(() => editor.paste());
+  assert.equal(timeline.exportJSON(), before);
+  editor.navigate(3000, false);
+  assert.equal(editor.paste().length, 2);
+  assert.throws(() => editor.copy([]));
+  assert.throws(() => editor.copy(['missing']));
 });

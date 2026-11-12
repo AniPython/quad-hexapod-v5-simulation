@@ -511,3 +511,18 @@ canvas.body-dragging, canvas.foot-dragging { cursor: grabbing; }
 
 .timeline-selection-box { position: absolute; z-index: 8; border: 1px solid #3b82f6; background: rgb(59 130 246 / 12%); pointer-events: none; box-sizing: border-box; }
 #timeline-panel .keyframe-marker.is-group-conflict .keyframe-diamond { fill: #ef4444; stroke: #b91c1c; }
+
+#timeline-panel #keyframe-reset-all { display: inline-flex; align-items: center; gap: 7px; }
+#keyframe-reset-all > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform .15s; }
+#keyframe-reset-all[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.quick-pose-menu { position: fixed; z-index: 100; width: 202px; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid #dbe3ee; border-radius: 12px; background: #fff; box-shadow: 0 8px 28px rgb(15 23 42 / 16%), 0 2px 6px rgb(15 23 42 / 6%); }
+.quick-pose-menu[hidden] { display: none; }
+.quick-pose-heading { padding: 5px 9px; color: #94a3b8; font-size: 11px; }
+.quick-pose-menu button + .quick-pose-heading { margin-top: 5px; padding-top: 9px; border-top: 1px solid #edf1f6; }
+.quick-pose-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 9px; border: 0; border-radius: 7px; background: transparent; color: #334155; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.quick-pose-menu button:hover, .quick-pose-menu button:focus-visible { outline: none; background: #eff6ff; color: #1d4ed8; }
+.quick-pose-menu button:active { background: #dbeafe; }
+.quick-pose-menu button svg { flex-shrink: 0; width: 21px; height: 21px; fill: none; stroke: #64748b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.quick-pose-menu button:is(:hover, :focus-visible) svg { stroke: #2563eb; }
+.quick-pose-menu small { display: block; margin-top: 2px; color: #64748b; font-size: 10px; }
+.quick-pose-menu small[hidden] { display: none; }

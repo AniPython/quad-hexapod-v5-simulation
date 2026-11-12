@@ -1,3 +1,5 @@
+import { createQuickPoseMenu } from './quickPoseMenu.js';
+import { poseOptions } from './poses.js';
 import { newFrameId } from './frameMetadata.js';
 import { intersectingFrameIds } from './timelineSelection.js';
 import { activeRobot, robotStorageKey } from './robotProfile.js';
@@ -41,6 +43,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const paste = panel.querySelector('#keyframe-paste');
   const frameArrayOpen = panel.querySelector('#keyframe-array-open');
   const resetFrame = panel.querySelector('#keyframe-reset-all');
+  const quickPoseMenu = createQuickPoseMenu(resetFrame);
   const frameMode = document.createElement('select');
   frameMode.id = 'keyframe-edit-mode';
   frameMode.className = 'frame-type-switch';
@@ -367,17 +370,21 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     redo.disabled = !editable || !edit?.canRedo;
     fixedInterval.disabled = !editable;
     applyInterval.disabled = !editable || keyframes.length < 2;
-    copy.disabled = !sourceExists;
+    const copyCount = selectedFrameIds ? selectedFrameIds.size : Number(sourceExists);
+    copy.disabled = copyCount === 0;
+    copy.textContent = copyCount > 1 ? `复制 ${copyCount} 帧` : '复制帧';
+    paste.textContent = edit?.clipboardCount > 1 ? `粘贴 ${edit.clipboardCount} 帧` : '粘贴帧';
     paste.disabled = !editable || !edit?.hasClipboard;
     frameArrayOpen.disabled = !sourceExists;
-    resetFrame.disabled = !editable || !sourceExists;
+    resetFrame.disabled = !editable || !sourceExists || status === 'playing';
     frameArrayOpen.title = sourceExists ? '查看或编辑所选帧的角度数组' : '请先选中一个关键帧';
     if (!frameArrayPanel.hidden && (!sourceExists || selectedTime !== frameArraySourceTime)) closeFrameArray();
     draftTime.disabled = !editable || !sourceExists;
     const bodyMode = draft?.editMode === 'body';
     frameMode.value = draft?.editMode ?? 'servo';
     frameMode.disabled = !editable || !draft || status === 'playing';
-    resetFrame.title = bodyMode ? '重置姿态偏移：X/Y/RX/RY/RZ 归零，保留基准腿角' : '将所选帧的全部舵机复位到 90°';
+    resetFrame.title = '选择单帧姿态立即写入当前帧，可撤销；仅作用于当前编辑帧';
+    quickPoseMenu.update(bodyMode);
     modeButtons.forEach(button => {
       button.disabled = frameMode.disabled;
       button.setAttribute('aria-pressed', String(button.dataset.mode === frameMode.value));
@@ -554,7 +561,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (!modifier) return;
     const key = event.key.toLowerCase();
     const commands = { z: event.shiftKey ? () => editor.redo() : () => editor.undo(),
-      y: () => editor.redo(), c: () => editor.copy(), v: () => editor.paste() };
+      y: () => editor.redo(), c: copySelectedFrames, v: pasteFrames };
     if (!commands[key]) return;
     event.preventDefault();
     action(commands[key]);
@@ -598,8 +605,18 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     showMessage(`已将相邻帧间隔设为 ${Number(fixedInterval.value)}ms，第一帧时间保持不变。`);
   }));
   listen(redo, 'click', () => action(() => editor.redo()));
-  listen(copy, 'click', () => action(() => { editor.copy(); showMessage('已复制所选帧姿态，可在播放头处粘贴。'); }));
-  listen(paste, 'click', () => action(() => { editor.paste(); showMessage('已在播放头处粘贴关键帧。'); }));
+  function copySelectedFrames() {
+    const count = editor.copy(selectedFrameIds ? [...selectedFrameIds] : null);
+    showMessage(`已复制 ${count} 帧，粘贴时最早一帧对齐播放头，保留帧间距。`);
+  }
+  function pasteFrames() {
+    const ids = editor.paste();
+    selectedFrameIds = new Set(ids);
+    render();
+    showMessage(`已在播放头处粘贴 ${ids.length} 帧，可整组移动或一次撤销。`);
+  }
+  listen(copy, 'click', () => action(copySelectedFrames));
+  listen(paste, 'click', () => action(pasteFrames));
   modeButtons.forEach(button => listen(button, 'click', () => {
     frameMode.value = button.dataset.mode;
     frameMode.dispatchEvent(new Event('change'));
@@ -637,17 +654,18 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (!editable || !pending || draft?.id !== pending.id || draft.editMode !== pending.from) return;
     applyFrameMode(pending.to);
   }));
-  listen(resetFrame, 'click', () => action(() => {
-    if (!editable) return;
-    closeFrameArray();
-    if (editor.getState().draft?.editMode === 'body') {
-      editor.resetBodyFrame();
-      showMessage('已恢复当前身体姿态帧的基准，X/Y/RX/RY/RZ 归零，可撤销。');
-      return;
-    }
-    editor.saveFramePose(Object.fromEntries(servoPanelOrder.map(name => [name, 90])));
-    showMessage(`已将当前帧的全部 ${servoPanelOrder.length} 个舵机复位到 90°，可撤销。`);
-  }));
+  listen(resetFrame, 'pose-select', event => {
+    const id = event.detail;
+    if (!id) return;
+    action(() => {
+      if (!editable || resetFrame.disabled) return;
+      const before = editor.getState().draft?.editMode;
+      closeFrameArray();
+      editor.applyQuickPose(id);
+      const converted = before === 'body' && editor.getState().draft.editMode !== 'body';
+      showMessage(`已将“${poseOptions.find(pose => pose.id === id).label}”写入当前帧${converted ? '，已转为关节角度帧' : ''}，可撤销。`);
+    });
+  });
   function closeFrameArray() {
     const wasOpen = !frameArrayPanel.hidden;
     frameArrayPanel.hidden = true;
@@ -974,6 +992,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       frameModeConfirm.close();
       frameModeConfirm.remove();
       selectionBox.remove();
+      quickPoseMenu.dispose();
       modeBar.remove();
       frameSaveStatus.remove();
       timeline?.pause();

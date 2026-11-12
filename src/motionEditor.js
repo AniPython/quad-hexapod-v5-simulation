@@ -1,5 +1,14 @@
 import { frameMetadata, newFrameId, zeroBodyPose } from './frameMetadata.js';
 import { bodyBasePose, createBodyBasePose } from './bodyIK.js';
+import { poses } from './poses.js';
+
+export function presetBodyPose(servos) {
+  const z = servos.LFD;
+  if (!Number.isFinite(z) || z < 0 || z > 90 || z % 5 !== 0) return null;
+  const base = createBodyBasePose(z);
+  return Object.keys(servos).length === Object.keys(base).length
+    && Object.entries(base).every(([name, angle]) => servos[name] === angle) ? zeroBodyPose(z) : null;
+}
 // 编辑状态与 DOM 分离：当前帧的手动修改、一次手势一次撤销，以及不覆盖已有帧的编辑操作。
 const clone = (value) => structuredClone(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -198,7 +207,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
   function getState() {
     return { draft: clone(draft), dirty: dirty(),
       canUndo: undoStack.length > 0 || gesture !== null, canRedo: redoStack.length > 0,
-      hasClipboard: clipboard !== null };
+      hasClipboard: clipboard !== null, clipboardCount: clipboard?.length ?? 0 };
   }
   function setFixedInterval(interval) {
     if (!Number.isSafeInteger(interval) || interval <= 0) throw new Error('请输入正整数间隔，单位为毫秒');
@@ -235,6 +244,22 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     });
   }
   return {
+    applyQuickPose(id) {
+      if (!Object.hasOwn(poses, id)) throw new Error('快捷姿态不存在');
+      if (!draft || draft.sourceTime === null) throw new Error('请先选择一个关键帧');
+      const saved = frameAt(draft.sourceTime);
+      if (!saved) throw new Error('所选关键帧已不存在');
+      const servos = clone(poses[id]);
+      const bodyPose = draft.editMode === 'body' ? presetBodyPose(servos) : null;
+      const metadata = { ...draft, editMode: draft.editMode === 'body' && !bodyPose ? 'servo' : draft.editMode,
+        bodyPose: bodyPose ?? zeroBodyPose() };
+      transact(() => {
+        timeline.updateKeyframe(saved.time, saved.time, servos, saved.name, { metadata });
+        draft = { ...draft, servos, editMode: metadata.editMode, bodyPose: metadata.bodyPose };
+        timeline.seek(draft.anchorTime, { allowBeyondEnd: true });
+        timeline.previewPose(draft.servos);
+      });
+    },
     setFrameMode(mode) {
       if (!['servo', 'body', 'foot'].includes(mode)) throw new Error('关键帧编辑类型无效');
       if (!draft) navigate(Math.round(timeline.getState().time));
@@ -280,14 +305,36 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
         navigate(Math.round(timeline.getState().time));
       });
     },
-    copy() {
-      if (draft?.sourceTime === null || !draft) throw new Error('请先选择要复制的关键帧');
-      clipboard = { ...frameMetadata(draft), servos: clone(draft.servos), name: draft.name };
+    copy(ids = null) {
+      const frames = timeline.getState().keyframes;
+      const selected = new Set(ids ?? (draft?.sourceTime !== null && draft ? [draft.id] : []));
+      if (!selected.size) throw new Error('请先选择要复制的关键帧');
+      const sources = frames.filter(frame => selected.has(frame.id)).sort((a, b) => a.time - b.time);
+      if (sources.length !== selected.size) throw new Error('所选关键帧已不存在，请重新选择');
+      const start = sources[0].time;
+      clipboard = sources.map(frame => {
+        const value = draft?.id === frame.id && draft.sourceTime === frame.time ? draft : frame;
+        return { ...frameMetadata(value), servos: clone(value.servos), name: value.name, offset: frame.time - start };
+      });
       onChange();
+      return clipboard.length;
     },
     paste() {
       if (!clipboard) throw new Error('请先复制关键帧');
-      insert(Math.round(timeline.getState().time), clipboard.servos, clipboard.name, clipboard);
+      const at = Math.round(timeline.getState().time);
+      // Validate every destination before changing anything: never partially paste.
+      const pasted = clipboard.map(frame => {
+        const time = at + frame.offset;
+        requireVacant(time);
+        return { ...frameMetadata(frame), id: newFrameId(), time, servos: clone(frame.servos), name: frame.name };
+      });
+      const action = JSON.parse(timeline.exportJSON());
+      action.keyframes.push(...pasted);
+      transact(() => {
+        timeline.replaceAction(action);
+        navigate(at);
+      });
+      return pasted.map(frame => frame.id);
     },
     undo() {
       endGesture();
