@@ -1,4 +1,5 @@
 import { newFrameId } from './frameMetadata.js';
+import { intersectingFrameIds } from './timelineSelection.js';
 import { activeRobot, robotStorageKey } from './robotProfile.js';
 // 时间轴 UI：记录、预览和播放操作，插值由 timeline.js 统一完成。
 import { toPythonCode, highlightPython, downloadPython } from './pythonCode.js';
@@ -477,9 +478,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       selectionBox.hidden = false;
       Object.assign(selectionBox.style, { left: `${left}px`, top: `${top}px`, width: `${right-left}px`, height: `${bottom-top}px` });
       selectedFrameIds = new Set(drag.baseSelection);
-      for (const frame of state.keyframes) {
-        const center = 16 + frame.time * pixelsPerMs;
-        if (center + 12 >= left && center - 12 <= right && bottom >= 26 && top <= 50) selectedFrameIds.add(frame.id);
+      const selection = { left: bounds.left + left, right: bounds.left + right,
+        top: bounds.top + top, bottom: bounds.top + bottom };
+      for (const id of intersectingFrameIds(markers.querySelectorAll('button[data-frame-id]'), selection)) {
+        selectedFrameIds.add(id);
       }
       render();
       return;
