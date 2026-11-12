@@ -1,3 +1,5 @@
+import { createFrameColorMenu } from './frameColorMenu.js';
+import { frameColor } from './frameColors.js';
 import { createQuickPoseMenu } from './quickPoseMenu.js';
 import { poseOptions } from './poses.js';
 import { newFrameId } from './frameMetadata.js';
@@ -72,7 +74,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const frameSaveStatus = document.createElement('p');
   frameSaveStatus.className = 'frame-save-status';
   frameSaveStatus.setAttribute('role', 'status');
-  resetFrame.after(modeBar);
+  const colorButton = document.createElement('button');
+  colorButton.id = 'keyframe-color'; colorButton.type = 'button'; colorButton.disabled = true;
+  const colorMenu = createFrameColorMenu(colorButton);
+  resetFrame.after(colorButton, modeBar);
   panel.querySelector('.timeline-feedback').prepend(frameSaveStatus);
   const frameModeConfirm = document.createElement('dialog');
   frameModeConfirm.id = 'frame-mode-confirm';
@@ -282,7 +287,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const baseWidth = Math.max(280, viewport.clientWidth - 32);
     pixelsPerMs = baseWidth / displayEnd;
     content.style.width = `${baseWidth + 32}px`;
-    const signature = JSON.stringify([displayEnd, keyframes.map(frame => [frame.time, frame.name, frame.editMode])]);
+    const signature = JSON.stringify([displayEnd, keyframes.map(frame => [frame.time, frame.name, frame.editMode, frame.markerColor])]);
     if (signature !== markerSignature) {
       markers.replaceChildren();
       for (const frame of keyframes) {
@@ -292,6 +297,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         button.dataset.time = String(frame.time);
         button.dataset.editMode = frame.editMode;
         button.dataset.frameId = frame.id;
+        const color = frameColor(frame.markerColor ?? 'blue');
+        for (const key of ['fill', 'stroke', 'selected', 'border', 'tint', 'ring']) button.style.setProperty(`--frame-${key}`, color[key]);
         const divider = frame.editMode === 'body' ? 'M6 16H26 M16 6V26'
           : frame.editMode === 'foot' ? 'M6 16H26' : '';
         button.innerHTML = `<svg class="keyframe-symbol" viewBox="0 0 32 32" aria-hidden="true"><path class="keyframe-diamond" d="M17.4 3.4L28.6 14.6Q30 16 28.6 17.4L17.4 28.6Q16 30 14.6 28.6L3.4 17.4Q2 16 3.4 14.6L14.6 3.4Q16 2 17.4 3.4Z"/>${divider ? `<path class="keyframe-divider" d="${divider}"/>` : ''}</svg>`;
@@ -364,6 +371,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const occupied = keyframes.some(frame => frame.time === Math.round(time));
     add.disabled = !editable;
     add.title = occupied ? `${Math.round(time)}ms 已有帧，请先移动播放头；不会覆盖已有帧` : `在 ${Math.round(time)}ms 插入当前姿态`;
+    const colorIds = selectedFrameIds ?? new Set(sourceExists ? [draft.id] : []);
+    colorMenu.update(keyframes.filter(frame => colorIds.has(frame.id)).map(frame => frame.markerColor ?? 'blue'), !editable || status === 'playing' || !colorIds.size);
     const selectedCount = selectedFrameIds ? selectedFrameIds.size : Number(sourceExists);
     remove.disabled = !editable || selectedCount === 0;
     remove.textContent = selectedCount > 1 ? `删除 ${selectedCount} 帧` : '删除此帧';
@@ -666,6 +675,13 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     frameModeConfirm.close();
     if (!editable || !pending || draft?.id !== pending.id || draft.editMode !== pending.from) return;
     applyFrameMode(pending.to);
+  }));
+  listen(colorButton, 'frame-color-select', event => action(() => {
+    if (colorButton.disabled) return;
+    const draft = editor.getState().draft;
+    const ids = selectedFrameIds ? [...selectedFrameIds] : draft?.sourceTime !== null && draft ? [draft.id] : [];
+    editor.setFrameColor(ids, event.detail);
+    showMessage(`已将 ${ids.length} 帧标记为${frameColor(event.detail).label}，可撤销。`);
   }));
   listen(resetFrame, 'pose-select', event => {
     const id = event.detail;
@@ -1008,6 +1024,8 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       frameModeConfirm.close();
       frameModeConfirm.remove();
       selectionBox.remove();
+      colorMenu.dispose();
+      colorButton.remove();
       quickPoseMenu.dispose();
       modeBar.remove();
       frameSaveStatus.remove();

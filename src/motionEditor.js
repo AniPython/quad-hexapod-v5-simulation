@@ -1,6 +1,7 @@
 import { frameMetadata, newFrameId, zeroBodyPose } from './frameMetadata.js';
 import { bodyBasePose, createBodyBasePose } from './bodyIK.js';
 import { poses } from './poses.js';
+import { frameColor } from './frameColors.js';
 
 export function presetBodyPose(servos) {
   const z = servos.LFD;
@@ -244,6 +245,22 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     });
   }
   return {
+    setFrameColor(ids, color) {
+      if (!frameColor(color)) throw new Error('关键帧标记颜色无效');
+      const selected = new Set(ids);
+      if (!selected.size) throw new Error('请先选择关键帧');
+      const action = JSON.parse(timeline.exportJSON());
+      if ([...selected].some(id => !action.keyframes.some(frame => frame.id === id))) throw new Error('所选关键帧已不存在');
+      if (action.keyframes.filter(frame => selected.has(frame.id)).every(frame => frame.markerColor === color)) return;
+      const time = timeline.getState().time;
+      action.keyframes = action.keyframes.map(frame => selected.has(frame.id) ? { ...frame, markerColor: color } : frame);
+      transact(() => {
+        if (draft && selected.has(draft.id)) draft.markerColor = color;
+        timeline.replaceAction(action);
+        timeline.seek(time, { allowBeyondEnd: true });
+        if (draft) timeline.previewPose(draft.servos);
+      });
+    },
     applyQuickPose(id) {
       if (!Object.hasOwn(poses, id)) throw new Error('快捷姿态不存在');
       if (!draft || draft.sourceTime === null) throw new Error('请先选择一个关键帧');

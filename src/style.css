@@ -172,8 +172,8 @@ canvas {
 #timeline-markers { position: absolute; inset: 0; }
 /* 关键帧的整个命中区域高于播放头竖线，重叠时优先拖动关键帧。 */
 #timeline-panel .keyframe-marker { position: absolute; top: 18px; width: 30px; height: 40px; padding: 0; border-radius: 6px; background: transparent; border: 0; transform: translateX(-50%); z-index: 5; cursor: grab; touch-action: none; }
-#timeline-panel .keyframe-marker:hover:not(:disabled) { border: 0; background: #eff6ff; }
-#timeline-panel .keyframe-marker[aria-pressed="true"] { background: #dbeafe; box-shadow: inset 0 0 0 1px #93c5fd; }
+#timeline-panel .keyframe-marker:hover:not(:disabled) { border: 0; background: var(--frame-tint, #eff6ff); }
+#timeline-panel .keyframe-marker[aria-pressed="true"] { background: var(--frame-tint, #dbeafe); box-shadow: inset 0 0 0 1px var(--frame-ring, #93c5fd); }
 #timeline-panel .is-dragging, #timeline-panel .is-dragging .keyframe-marker, #timeline-panel .is-dragging #timeline-cursor { cursor: grabbing; }
 #keyframe-target-marker { position: absolute; z-index: 3; top: 30px; width: 16px; height: 16px; box-sizing: border-box; border: 2px dashed #f97316; border-radius: 2px; background: #fff7ed; transform: translateX(-50%) rotate(45deg); pointer-events: none; }
 #keyframe-target-marker.is-conflict { border-color: #dc2626; background: #fee2e2; }
@@ -504,10 +504,10 @@ canvas.body-dragging, canvas.foot-dragging { cursor: grabbing; }
 /* A shared blue palette; subdivisions identify the frame editing method. */
 #timeline-panel .frame-mode-buttons button[aria-pressed="false"] { color: #2563eb; }
 #timeline-panel .keyframe-marker .keyframe-symbol { position: absolute; left: 2px; top: 7px; width: 26px; height: 26px; overflow: visible; pointer-events: none; filter: drop-shadow(0 1px 1px rgb(30 64 175 / 12%)); }
-.keyframe-diamond { fill: #73a7ef; stroke: #3b82d6; stroke-width: .9; stroke-linejoin: round; transition: fill .12s, stroke .12s; }
+.keyframe-diamond { fill: var(--frame-fill, #73a7ef); stroke: var(--frame-stroke, #3b82d6); stroke-width: .9; stroke-linejoin: round; transition: fill .12s, stroke .12s; }
 .keyframe-divider { fill: none; stroke: #fff; stroke-opacity: .95; stroke-width: 1.6; stroke-linecap: round; }
-#timeline-panel .keyframe-marker:hover:not(:disabled) .keyframe-diamond { fill: #5593e6; stroke: #2563eb; }
-#timeline-panel .keyframe-marker[aria-pressed="true"] .keyframe-diamond { fill: #2563eb; stroke: #1d4ed8; }
+#timeline-panel .keyframe-marker:hover:not(:disabled) .keyframe-diamond { fill: var(--frame-selected, #5593e6); stroke: var(--frame-border, #2563eb); }
+#timeline-panel .keyframe-marker[aria-pressed="true"] .keyframe-diamond { fill: var(--frame-selected, #2563eb); stroke: var(--frame-border, #1d4ed8); }
 
 .timeline-selection-box { position: absolute; z-index: 8; border: 1px solid #3b82f6; background: rgb(59 130 246 / 12%); pointer-events: none; box-sizing: border-box; }
 #timeline-panel .keyframe-marker.is-group-conflict .keyframe-diamond { fill: #ef4444; stroke: #b91c1c; }
@@ -526,3 +526,11 @@ canvas.body-dragging, canvas.foot-dragging { cursor: grabbing; }
 .quick-pose-menu button:is(:hover, :focus-visible) svg { stroke: #2563eb; }
 .quick-pose-menu small { display: block; margin-top: 2px; color: #64748b; font-size: 10px; }
 .quick-pose-menu small[hidden] { display: none; }
+
+#timeline-panel #keyframe-color { display: inline-flex; align-items: center; gap: 7px; }
+#keyframe-color > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+#keyframe-color[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.frame-color-dot { display: inline-block; flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); }
+.frame-color-menu { width: 172px; }
+.frame-color-check { margin-left: auto; visibility: hidden; color: #475569; }
+.frame-color-menu [aria-checked="true"] .frame-color-check { visibility: visible; }

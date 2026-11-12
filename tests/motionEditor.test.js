@@ -483,3 +483,44 @@ test('整组删除保留未选中帧及剪贴板，一次撤销重做，也可�
   assert.equal(timeline.getState().keyframes.length, 0);
   editor.undo(); assert.equal(timeline.exportJSON(), after);
 });
+
+
+test('关键帧颜色可批量设置、撤销、复制和导入，保留未应用姿态', () => {
+  const { timeline, editor, editPose } = setup();
+  timeline.addKeyframe(1200, pose(80));
+  const ids = timeline.getState().keyframes.slice(0, 2).map(frame => frame.id);
+  editPose(75);
+  const before = timeline.exportJSON(), draft = editor.getState().draft;
+  editor.setFrameColor(ids, 'purple');
+  assert.deepEqual(timeline.getState().keyframes.map(frame => frame.markerColor), ['purple', 'purple', 'blue']);
+  assert.deepEqual(editor.getState().draft.servos, pose(75));
+  const after = timeline.exportJSON();
+  editor.undo(); assert.equal(timeline.exportJSON(), before); assert.deepEqual(editor.getState().draft, draft);
+  editor.redo(); assert.equal(timeline.exportJSON(), after);
+  editor.copy(ids); editor.navigate(2000, false);
+  const pasted = editor.paste();
+  assert.ok(timeline.getState().keyframes.filter(frame => pasted.includes(frame.id)).every(frame => frame.markerColor === 'purple'));
+  const exported = timeline.exportJSON();
+  timeline.importJSON(exported);
+  assert.equal(timeline.exportJSON(), exported);
+  assert.throws(() => editor.setFrameColor(ids, 'invalid'));
+  assert.throws(() => editor.setFrameColor(['missing'], 'red'));
+  assert.equal(timeline.exportJSON(), exported);
+});
+
+test('六种帧颜色可保存，旧文件缺省为蓝色，非法颜色导入不覆盖动作', () => {
+  const { timeline, editor } = setup();
+  const id = timeline.getState().keyframes[0].id;
+  for (const color of ['blue', 'red', 'orange', 'yellow', 'green', 'purple']) {
+    editor.setFrameColor([id], color);
+    assert.equal(timeline.getState().keyframes[0].markerColor, color);
+  }
+  const legacy = JSON.parse(timeline.exportJSON());
+  legacy.keyframes.forEach(frame => delete frame.markerColor);
+  timeline.importJSON(JSON.stringify(legacy));
+  assert.ok(timeline.getState().keyframes.every(frame => frame.markerColor === 'blue'));
+  const before = timeline.exportJSON();
+  const invalid = JSON.parse(before); invalid.keyframes[0].markerColor = '#123456';
+  assert.throws(() => timeline.importJSON(JSON.stringify(invalid)));
+  assert.equal(timeline.exportJSON(), before);
+});
