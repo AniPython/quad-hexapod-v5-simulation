@@ -210,15 +210,26 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
       canUndo: undoStack.length > 0 || gesture !== null, canRedo: redoStack.length > 0,
       hasClipboard: clipboard !== null, clipboardCount: clipboard?.length ?? 0 };
   }
-  function setFixedInterval(interval) {
+  function setFixedInterval(interval, ids = null) {
     if (!Number.isSafeInteger(interval) || interval <= 0) throw new Error('请输入正整数间隔，单位为毫秒');
     const action = JSON.parse(timeline.exportJSON());
-    if (action.keyframes.length < 2) throw new Error('至少需要两个关键帧才能设置固定间隔');
-    const first = action.keyframes[0].time;
-    if (!Number.isSafeInteger(first + (action.keyframes.length - 1) * interval)) throw new Error('间隔过大，调整后的帧时间超出安全范围');
+    const selected = ids === null ? new Set(action.keyframes.map(frame => frame.id)) : new Set(ids);
+    const frames = action.keyframes.filter(frame => selected.has(frame.id));
+    if (frames.length !== selected.size) throw new Error('所选关键帧已不存在，请重新选择');
+    if (frames.length < 2) throw new Error('至少需要两个关键帧才能设置固定间隔');
+    const first = frames[0].time;
     const selectedIndex = action.keyframes.findIndex(frame => frame.time === draft?.sourceTime);
     const time = timeline.getState().time;
-    action.keyframes.forEach((frame, index) => { frame.time = first + index * interval; });
+    let index = 0, shift = 0, previous = -1;
+    action.keyframes.forEach(frame => {
+      // Unselected frames follow the preceding selected frame without changing their gaps.
+      if (selected.has(frame.id)) shift = first + index++ * interval - frame.time;
+      const nextTime = frame.time + shift;
+      if (!Number.isSafeInteger(nextTime) || nextTime < 0) throw new Error('间隔过大，调整后的帧时间超出安全范围');
+      if (nextTime <= previous) throw new Error('间隔过小，会与选区内未选中的帧重叠或改变顺序，请扩大间隔或连续选择');
+      frame.time = nextTime;
+      previous = nextTime;
+    });
     transact(() => {
       if (selectedIndex >= 0) {
         const nextTime = action.keyframes[selectedIndex].time;
@@ -345,13 +356,28 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
     paste() {
       if (!clipboard) throw new Error('请先复制关键帧');
       const at = Math.round(timeline.getState().time);
-      // Validate every destination before changing anything: never partially paste.
+      // Plan the entire insertion before changing anything, including overflow checks.
       const pasted = clipboard.map(frame => {
         const time = at + frame.offset;
-        requireVacant(time);
+        if (!Number.isSafeInteger(time) || time < 0) throw new Error('粘贴后的帧时间超出有效范围');
+        if (clipboard.length === 1) requireVacant(time);
         return { ...frameMetadata(frame), id: newFrameId(), time, servos: clone(frame.servos), name: frame.name };
       });
       const action = JSON.parse(timeline.exportJSON());
+      if (clipboard.length > 1) {
+        const following = action.keyframes.filter(frame => frame.time >= at);
+        if (following.length) {
+          const nextTime = pasted[pasted.length - 1].time + 460;
+          if (!Number.isSafeInteger(nextTime)) throw new Error('粘贴后的帧时间超出有效范围');
+          const shift = Math.max(0, nextTime - Math.min(...following.map(frame => frame.time)));
+          action.keyframes = action.keyframes.map(frame => {
+            if (frame.time < at) return frame;
+            const time = frame.time + shift;
+            if (!Number.isSafeInteger(time)) throw new Error('后移后的帧时间超出有效范围');
+            return { ...frame, time };
+          });
+        }
+      }
       action.keyframes.push(...pasted);
       transact(() => {
         timeline.replaceAction(action);

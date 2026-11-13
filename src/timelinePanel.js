@@ -135,6 +135,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   let pixelsPerMs = 1;
   let drag = null;
   let selectedFrameIds = null;
+  let selectionActionId = null;
   const selectionBox = document.createElement('div');
   selectionBox.className = 'timeline-selection-box';
   selectionBox.hidden = true;
@@ -266,6 +267,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
 
   function render(state = timeline?.getState(), reason) {
     if (!timeline || !state) return;
+    if (selectionActionId !== state.id) {
+      selectionActionId = state.id;
+      selectedFrameIds = null;
+    }
     if (reason === 'frames' && !activeTemporaryAction) editor?.reset({ navigate: false });
     if (editable && activeTemporaryAction && reason !== 'tick') saveTemporaryAction();
     if (document.activeElement !== nameInput) nameInput.value = state.name;
@@ -287,7 +292,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     const baseWidth = Math.max(280, viewport.clientWidth - 32);
     pixelsPerMs = baseWidth / displayEnd;
     content.style.width = `${baseWidth + 32}px`;
-    const signature = JSON.stringify([displayEnd, keyframes.map(frame => [frame.time, frame.name, frame.editMode, frame.markerColor])]);
+    const signature = JSON.stringify([displayEnd, editable, keyframes.map(frame => [frame.id, frame.time, frame.name, frame.editMode, frame.markerColor])]);
     if (signature !== markerSignature) {
       markers.replaceChildren();
       for (const frame of keyframes) {
@@ -302,7 +307,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
         const divider = frame.editMode === 'body' ? 'M6 16H26 M16 6V26'
           : frame.editMode === 'foot' ? 'M6 16H26' : '';
         button.innerHTML = `<svg class="keyframe-symbol" viewBox="0 0 32 32" aria-hidden="true"><path class="keyframe-diamond" d="M17.4 3.4L28.6 14.6Q30 16 28.6 17.4L17.4 28.6Q16 30 14.6 28.6L3.4 17.4Q2 16 3.4 14.6L14.6 3.4Q16 2 17.4 3.4Z"/>${divider ? `<path class="keyframe-divider" d="${divider}"/>` : ''}</svg>`;
-        button.title = `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，拖动改时间，Alt 拖动复制`;
+        button.title = `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'} · ${frame.name ? `${frame.name} · ` : ''}${frame.time}ms：点击选中，Ctrl/Cmd 点击或拖框多选，Ctrl/Cmd+C 复制${editable ? '，拖动改时间，Alt 拖动复制' : '到临时动作使用'}`;
         button.setAttribute('aria-label', `${frame.editMode === 'body' ? '身体姿态' : frame.editMode === 'foot' ? '足尖位置' : '关节角度'}，预览 ${frame.name ? `${frame.name}，` : ''}${frame.time} 毫秒关键帧`);
         markers.appendChild(button);
       }
@@ -451,7 +456,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (drag) return;
     suppressMarkerClick = false;
     const marker = event.target.closest('button[data-time]');
-    if (editable && (event.ctrlKey || event.metaKey) && !event.altKey) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
       editor.endGesture(); timeline.pause();
       const current = editor.getState().draft;
       if (!selectedFrameIds) selectedFrameIds = new Set(current?.sourceTime !== null && current?.id ? [current.id] : []);
@@ -549,7 +554,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
           if (selectedFrameIds.has(finished.markerId)) selectedFrameIds.delete(finished.markerId);
           else selectedFrameIds.add(finished.markerId);
         }
-        showMessage(`已选中 ${selectedFrameIds.size} 帧；拖动选中帧可整体移动，Ctrl/Cmd 点击可增减选择。`);
+        showMessage(`已选中 ${selectedFrameIds.size} 帧；${editable ? '拖动选中帧可整体移动' : '点击“复制帧”或 Ctrl/Cmd+C，再切换到临时动作粘贴'}，Ctrl/Cmd 点击可增减选择。`);
       } else if (!cancelled && finished.moved && finished.groupIds) {
         editor.moveMany(finished.groupIds, finished.targetTime - finished.sourceTime);
         showMessage(`已整体移动 ${finished.groupIds.length} 帧，组内间隔保持不变，可撤销。`);
@@ -570,18 +575,20 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (event.key === 'Escape' && drag) { event.preventDefault(); finishDrag({ pointerId: drag.pointerId }, true); return; }
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || drag) return;
     if (document.querySelector('dialog[open], [role="dialog"]:not([hidden]), [role="menu"]:not([hidden])')) return;
-    if (!timeline || panel.hidden || !editable || loadConfirm.open || frameModeConfirm.open || !samplePanel.hidden || !frameArrayPanel.hidden
+    if (!timeline || panel.hidden || loadConfirm.open || frameModeConfirm.open || !samplePanel.hidden || !frameArrayPanel.hidden
       || event.target.isContentEditable || event.target.closest('textarea, select, [role="textbox"]')
       || (event.target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(event.target.type))
       || window.getSelection()?.toString()) return;
     const modifier = event.ctrlKey || event.metaKey;
-    if (event.key === 'Delete' && !modifier && !event.shiftKey) {
+    if (editable && event.key === 'Delete' && !modifier && !event.shiftKey) {
       event.preventDefault();
       if (!remove.disabled) action(deleteSelectedFrames);
       return;
     }
     if (!modifier) return;
     const key = event.key.toLowerCase();
+    if (!editable && key !== 'c') return;
+    if (key === 'c' && copy.disabled) return;
     const commands = { z: event.shiftKey ? () => editor.redo() : () => editor.undo(),
       y: () => editor.redo(), c: copySelectedFrames, v: pasteFrames };
     if (!commands[key]) return;
@@ -623,8 +630,11 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(revert, 'click', () => action(() => { editor.revert(); showMessage('已还原当前修改，可撤销。'); }));
   listen(undo, 'click', () => action(() => editor.undo()));
   listen(applyInterval, 'click', () => action(() => {
-    editor.setFixedInterval(Number(fixedInterval.value));
-    showMessage(`已将相邻帧间隔设为 ${Number(fixedInterval.value)}ms，第一帧时间保持不变。`);
+    const ids = selectedFrameIds?.size > 1 ? [...selectedFrameIds] : null;
+    editor.setFixedInterval(Number(fixedInterval.value), ids);
+    showMessage(ids
+      ? `已将选中的 ${ids.length} 帧间隔设为 ${Number(fixedInterval.value)}ms，首帧不变，后续帧随之平移，可一次撤销。`
+      : `已将相邻帧间隔设为 ${Number(fixedInterval.value)}ms，第一帧时间保持不变。`);
   }));
   listen(redo, 'click', () => action(() => editor.redo()));
   function copySelectedFrames() {
@@ -632,10 +642,13 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     showMessage(`已复制 ${count} 帧，粘贴时最早一帧对齐播放头，保留帧间距。`);
   }
   function pasteFrames() {
+    if (!editable) return;
     const ids = editor.paste();
     selectedFrameIds = new Set(ids);
     render();
-    showMessage(`已在播放头处粘贴 ${ids.length} 帧，可整组移动或一次撤销。`);
+    showMessage(ids.length > 1
+      ? `已插入 ${ids.length} 帧，原有后续帧已按需整体后移，与粘贴末帧至少间隔 460ms，可一次撤销。`
+      : '已在播放头处粘贴 1 帧，可移动或撤销。');
   }
   listen(copy, 'click', () => action(copySelectedFrames));
   listen(paste, 'click', () => action(pasteFrames));
@@ -758,6 +771,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     if (event.key === 'Escape') { event.preventDefault(); closeFrameArray(); }
   });
   function deleteSelectedFrames() {
+    if (!editable) return;
     const count = editor.remove(selectedFrameIds ? [...selectedFrameIds] : null);
     selectedFrameIds = new Set();
     render();
@@ -774,7 +788,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     editor.navigate(Number(button.dataset.time));
     showMessage(editable
       ? (autoSave.checked ? '已选中此帧，编辑结束后自动保存修改。' : '已选中此帧。调整姿态后点击“应用修改”写入关键帧。')
-      : '只读预览此帧；切换到“编辑”后可修改姿态并更新关键帧。');
+      : '已选中此帧；可 Ctrl/Cmd 点击或拖框多选，复制后切换到临时动作粘贴。');
   }));
   listen(scrub, 'input', () => action(() => {
     editor.navigate(Math.round(Number(scrub.value)));

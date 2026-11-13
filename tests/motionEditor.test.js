@@ -6,6 +6,31 @@ import { createTimeline } from '../src/timeline.js';
 import { robotConfig } from '../src/robotConfig.js';
 
 const pose = angle => Object.fromEntries(Object.keys(robotConfig).map(name => [name, angle]));
+test('内置动作单帧及多帧复制后切换临时动作，剪贴板保留且源动作不变', () => {
+  for (const count of [1, 2]) {
+    const { timeline, editor } = setup();
+    const source = timeline.exportJSON();
+    const frames = timeline.getState().keyframes.slice(0, count);
+    editor.navigate(frames[0].time);
+    editor.copy(count === 1 ? null : frames.map(frame => frame.id));
+    assert.equal(timeline.exportJSON(), source);
+    editor.reset();
+    timeline.replaceAction({ name: '临时动作', keyframes: [{ time: 0, servos: pose(90) }] });
+    const temporary = timeline.exportJSON();
+    editor.reset({ navigate: false });
+    timeline.importJSON(temporary);
+    editor.reset();
+    assert.equal(editor.getState().clipboardCount, count);
+    editor.navigate(1000, false);
+    const ids = editor.paste();
+    const pasted = timeline.getState().keyframes.filter(frame => ids.includes(frame.id));
+    assert.deepEqual(pasted, frames.map((frame, i) => ({ ...frame, id: ids[i], time: frame.time + 1000 })));
+    assert.ok(ids.every(id => !frames.some(frame => frame.id === id)));
+    editor.undo();
+    assert.equal(timeline.exportJSON(), temporary);
+  }
+});
+
 test('固定间隔保留非零首帧及帧内容，避开旧时间冲突并支持整次撤销重做', () => {
   const { timeline, editor } = setup();
   timeline.addKeyframe(1000, pose(80), '第三帧');
@@ -25,6 +50,48 @@ test('固定间隔保留非零首帧及帧内容，避开旧时间冲突并支�
   assert.equal(editor.getState().draft.sourceTime, 500);
   editor.redo();
   assert.deepEqual(JSON.parse(timeline.exportJSON()), after);
+});
+
+test('多选固定间隔只调整选区，后续帧整体前后移动并保留草稿，可撤销重做', () => {
+  for (const interval of [200, 700]) {
+    const { timeline, editor } = setup();
+    timeline.addKeyframe(1000, pose(80));
+    timeline.addKeyframe(1500, pose(85));
+    timeline.addKeyframe(1800, pose(95));
+    const original = timeline.getState().keyframes;
+    editor.navigate(1500);
+    editor.setDraft('name', '未保存名称');
+    editor.endGesture();
+    const before = timeline.exportJSON();
+    editor.setFixedInterval(interval, original.slice(1, 3).map(frame => frame.id));
+    const shift = interval - 500;
+    assert.deepEqual(timeline.getState().keyframes, original.map((frame, i) => ({
+      ...frame, time: i < 2 ? frame.time : frame.time + shift,
+    })));
+    assert.equal(editor.getState().draft.sourceTime, 1500 + shift);
+    assert.equal(editor.getState().draft.name, '未保存名称');
+    assert.equal(timeline.getState().time, 1500);
+    const after = timeline.exportJSON();
+    editor.undo(); assert.equal(timeline.exportJSON(), before);
+    editor.redo(); assert.equal(timeline.exportJSON(), after);
+  }
+});
+
+test('非连续选择保留中间未选帧的前置间隔，拒绝交叉及后续帧溢出', () => {
+  const { timeline, editor } = setup();
+  timeline.addKeyframe(1000, pose(80));
+  timeline.addKeyframe(1400, pose(85));
+  const frames = timeline.getState().keyframes;
+  const ids = [frames[0].id, frames[2].id];
+  const before = timeline.exportJSON();
+  assert.throws(() => editor.setFixedInterval(400, ids), /间隔过小/);
+  assert.equal(timeline.exportJSON(), before);
+  editor.setFixedInterval(800, ids);
+  assert.deepEqual(timeline.getState().keyframes.map(frame => frame.time), [0, 500, 800, 1200]);
+  timeline.addKeyframe(Number.MAX_SAFE_INTEGER, pose(90));
+  const large = timeline.exportJSON();
+  assert.throws(() => editor.setFixedInterval(1000, ids), /安全范围/);
+  assert.equal(timeline.exportJSON(), large);
 });
 
 test('固定间隔拒绝非法输入及时间溢出，失败不修改动作', () => {
@@ -444,14 +511,35 @@ test('多帧复制保留间隔、类型和当前草稿，粘贴生成新 UUID，
   assert.ok(repeatedIds.every(id => !ids.includes(id) && !pastedIds.includes(id)));
 });
 
-test('多帧粘贴的后续帧冲突或时间溢出时不留下部分帧，剪贴板仍可用', () => {
+test('多帧粘贴插入并整体后移原帧，保留元数据和间距，可一次撤销重做', () => {
+  for (const at of [0, 200, 500]) {
+    const { timeline, editor } = setup();
+    timeline.addKeyframe(800, pose(80));
+    const originals = timeline.getState().keyframes;
+    editor.copy(originals.slice(0, 2).map(frame => frame.id));
+    editor.navigate(at, false);
+    const before = timeline.exportJSON();
+    const ids = editor.paste();
+    const frames = timeline.getState().keyframes;
+    assert.deepEqual(frames.filter(frame => ids.includes(frame.id)).map(frame => frame.time), [at, at + 500]);
+    const firstFollowing = originals.find(frame => frame.time >= at).time;
+    assert.deepEqual(frames.filter(frame => !ids.includes(frame.id)), originals.map(frame => ({
+      ...frame, time: frame.time < at ? frame.time : frame.time + at + 960 - firstFollowing,
+    })));
+    const after = timeline.exportJSON();
+    editor.undo(); assert.equal(timeline.exportJSON(), before);
+    editor.redo(); assert.equal(timeline.exportJSON(), after);
+  }
+});
+
+test('多帧粘贴时间或后移时间溢出时不留下部分帧，剪贴板仍可用', () => {
   const { timeline, editor } = setup();
   const ids = timeline.getState().keyframes.map(frame => frame.id);
   editor.copy(ids);
-  timeline.addKeyframe(2500, pose(80));
-  editor.navigate(2000, false);
+  timeline.addKeyframe(Number.MAX_SAFE_INTEGER, pose(80));
+  editor.navigate(500, false);
   const before = timeline.exportJSON();
-  assert.throws(() => editor.paste(), /2500/);
+  assert.throws(() => editor.paste(), /后移/);
   assert.equal(timeline.exportJSON(), before);
   assert.equal(editor.getState().clipboardCount, 2);
   editor.navigate(Number.MAX_SAFE_INTEGER, false);

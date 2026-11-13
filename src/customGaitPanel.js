@@ -555,8 +555,7 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
       oscillator.setParameters(parameters, id);
       oscillator.setMetadata(gaitOptions.find((option) => option.id === id)?.label ?? '自定义步态动作', '');
       oscillator.setSteps(3);
-      oscillator.play();
-      showMessage('已载入内置步态，可在此预览或编辑参数。');
+      showMessage('已载入内置步态，按空格键或播放按钮开始播放，可在此预览或编辑参数。');
     },
     render,
     fail(text = '机器人加载后可使用步态。') {

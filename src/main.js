@@ -109,6 +109,7 @@ servoPanel = createServoPanel({
     timelinePanel.deactivateTemporaryAction();
     gaitPanel.resetToDefaultMode();
     timeline.replaceAction({ keyframes: [{ time: 0, servos: angles }], name: label });
+    timeline.seek(0);
     timelinePanel.render(timeline.getState());
     document.querySelector('#gait-status').textContent = `单帧姿态「${label}」已写入时间轴。`;
   },
@@ -138,16 +139,19 @@ setActionMode('keyframes', false);
 function onPlaybackShortcut(event) {
   if (event.code !== 'Space' || event.defaultPrevented || event.isComposing
     || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-  if (document.querySelector('dialog[open], [role="dialog"]:not([hidden])')) return;
+  if (document.querySelector('dialog[open], [role="dialog"]:not([hidden]), [role="menu"]:not([hidden])')) return;
   const target = event.target;
   const prefix = activeActionMode === 'keyframes' ? 'timeline' : 'gait-timeline';
   const isTimelineScrub = target === document.getElementById(`${prefix}-scrub`);
   if (target.isContentEditable || (!isTimelineScrub && target.closest('input, textarea, select, a, [role="textbox"]'))) return;
   const play = document.querySelector(`#${prefix}-play`);
   const pause = document.querySelector(`#${prefix}-pause`);
-  // Preserve native Space activation for unrelated buttons and checkboxes.
+  // Action selection keeps focus on its button; Space controls the loaded action.
   const focusedButton = target.closest('button, [role="button"], [role="checkbox"]');
-  if (focusedButton && focusedButton !== play && focusedButton !== pause) return;
+  const actionSelector = focusedButton?.matches(activeActionMode === 'keyframes'
+    ? '[data-gait], [data-pose], #temporary-motion, .keyframe-marker'
+    : '[data-oscillator-gait], #temporary-gait');
+  if (focusedButton && focusedButton !== play && focusedButton !== pause && !actionSelector) return;
   event.preventDefault();
   if (event.repeat) return;
   const action = pause.disabled ? play : pause;
