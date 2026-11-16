@@ -150,6 +150,7 @@ canvas {
 .timeline-toolbar h2 { margin: 0; font-size: 16px; color: #273444; }
 #timeline-panel button, #timeline-panel select, #custom-gait-panel button, #custom-gait-panel select, #keyframe-time { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 5px; padding: 6px 8px; font: inherit; }
 #timeline-panel button, #custom-gait-panel button { cursor: pointer; }
+#timeline-panel #remove-keyframe:not(:disabled) { color: #dc2626; }
 #timeline-panel .timeline-history-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 5px; }
 .timeline-history-button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #timeline-panel button:hover:not(:disabled), #custom-gait-panel button:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
