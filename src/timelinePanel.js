@@ -77,7 +77,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const colorButton = document.createElement('button');
   colorButton.id = 'keyframe-color'; colorButton.type = 'button'; colorButton.disabled = true;
   const colorMenu = createFrameColorMenu(colorButton);
-  resetFrame.after(colorButton, modeBar);
+  resetFrame.after(colorButton, remove, modeBar);
   panel.querySelector('.timeline-feedback').prepend(frameSaveStatus);
   const frameModeConfirm = document.createElement('dialog');
   frameModeConfirm.id = 'frame-mode-confirm';
@@ -110,6 +110,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   const loadContinue = document.querySelector('#load-motion-continue');
   const file = document.querySelector('#motion-file');
   const sampleOpen = document.querySelector('#motion-sample-open');
+  const pythonDownload = document.querySelector('#motion-python-download');
   const samplePanel = document.querySelector('#motion-sample-panel');
   const sampleCode = document.querySelector('#motion-sample-code');
   const sampleStatus = document.querySelector('#motion-sample-status');
@@ -913,6 +914,10 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     }
   }
   listen(sampleCopy, 'click', () => copySample());
+  listen(pythonDownload, 'click', () => action(() => {
+    downloadPython(toPythonCode(timeline.exportJSON()), `${activeRobot.id}-motion.py`);
+    showMessage('已下载PY文件。');
+  }));
   listen(sampleDownload, 'click', () => action(() => {
     refreshSample();
     downloadPython(sampleCode.textContent, `${activeRobot.id}-motion.py`);
@@ -985,7 +990,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   function fail(text) {
     closeFrameArray();
     panel.querySelectorAll('button, input, select').forEach((control) => { control.disabled = true; });
-    [save, newMotion, load, sampleOpen, copyToTemporary].forEach((control) => { control.disabled = true; });
+    [save, newMotion, load, sampleOpen, pythonDownload, copyToTemporary].forEach((control) => { control.disabled = true; });
     temporaryMotionButton.disabled = true;
     showMessage(text, text.startsWith('正在加载') ? 'info' : 'warning');
   }
@@ -1017,6 +1022,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       copyToTemporary.disabled = timeline.getState().keyframes.length === 0;
       load.disabled = false;
       sampleOpen.disabled = false;
+      pythonDownload.disabled = false;
       temporaryMotionButton.disabled = false;
       showMessage('当前为只读状态，可预览和播放；切换到“编辑”后可调整姿态与关键帧。');
       descriptionInput.value = timeline.getState().description;

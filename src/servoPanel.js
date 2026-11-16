@@ -1,5 +1,6 @@
 import { robotConfig, servoGroups, servoPanelOrder } from './robotConfig.js';
 import { poses, poseOptions } from './poses.js';
+import { bindSliderDrag } from './sliderDrag.js';
 
 // UI 只收集 degree 输入并显示控制层结果，不处理轴向或弧度转换。
 export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {}, onPoseEditEnd = () => {}, onResetAll = () => {}, onPoseSelected = () => {} } = {}) {
@@ -21,6 +22,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
   const poseContainer = document.querySelector('#pose-buttons');
   const poseButtons = new Map();
   const rows = new Map();
+  const disposeSliderDrags = [];
   let controller = null;
   let editable = false;
   let poseSelectionSuppressed = false;
@@ -71,6 +73,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
       thumbLabel.className = 'servo-slider-thumb-label';
       thumbLabel.setAttribute('aria-hidden', 'true');
       sliderTrack.append(slider, thumbLabel);
+      disposeSliderDrags.push(bindSliderDrag(slider, thumbLabel));
       const linkControls = document.createElement('div');
       linkControls.className = 'servo-link-controls';
       for (const mode of ['sync', 'mirror']) {
@@ -274,6 +277,7 @@ export function createServoPanel({ onBeforeEdit = () => {}, onPoseEdit = () => {
     },
     fail,
     dispose() {
+      disposeSliderDrags.forEach(dispose => dispose());
       toggleGroups.removeEventListener('click', toggleGroupVisibility);
       container.removeEventListener('input', onInput);
       container.removeEventListener('change', onPoseEditEnd);

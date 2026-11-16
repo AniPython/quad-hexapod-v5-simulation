@@ -80,6 +80,7 @@
           <button id="load-motion" type="button" disabled>载入动作</button>
           <button id="save-motion" type="button" disabled>保存动作</button>
           <button id="motion-sample-open" type="button" disabled>查看PY</button>
+          <button id="motion-python-download" type="button" title="下载当前动作的 Python 文件" disabled>下载PY</button>
           <button id="toggle-servo-groups" type="button" aria-expanded="true" aria-controls="servo-groups" disabled>收起舵机</button>
           <input id="motion-file" type="file" accept=".json,application/json" hidden />
         </div>
@@ -109,9 +110,9 @@
           <button id="add-keyframe" type="button" disabled>插入关键帧</button>
           <button id="keyframe-copy" type="button" title="复制所选帧 Ctrl+C" disabled>复制帧</button>
           <button id="keyframe-paste" type="button" title="粘贴到播放头 Ctrl+V" disabled>粘贴帧</button>
-          <button id="remove-keyframe" type="button" disabled>删除此帧</button>
           <button id="keyframe-array-open" type="button" title="查看或编辑所选帧的角度数组" disabled>帧数组</button>
           <button id="keyframe-reset-all" type="button" title="选择单帧姿态写入当前帧，可撤销" disabled>快捷姿态</button>
+          <button id="remove-keyframe" type="button" disabled>删除此帧</button>
         </div>
         <div class="timeline-secondary-controls">
           <div class="timeline-edit-tools">
@@ -122,7 +123,7 @@
               <label><input id="timeline-snap" type="checkbox" checked /> 吸附</label>
               <label for="timeline-step">网格</label>
               <select id="timeline-step"><option value="10">10ms</option><option value="50">50ms</option><option value="100" selected>100ms</option><option value="200">200ms</option><option value="500">500ms</option></select>
-              <input id="timeline-fixed-interval" type="number" min="1" step="1" value="500" aria-label="固定帧间隔，毫秒" title="相邻关键帧的时间间隔（正整数毫秒）" />
+              <input id="timeline-fixed-interval" type="number" min="1" step="1" value="460" aria-label="固定帧间隔，毫秒" title="相邻关键帧的时间间隔（正整数毫秒）" />
               <span>ms</span>
               <button id="timeline-apply-interval" type="button" title="保持第一帧时间不变，统一所有相邻帧的时间间隔" disabled>固定间隔</button>
             </div>
