@@ -48,7 +48,7 @@ export function createMotionEditor(timeline, { onChange = () => {} } = {}) {
   function dirty(value = draft) {
     if (!value) return false;
     const base = baseline(value);
-    return !base || base.time !== value.time || base.name !== value.name || !same(base.servos, value.servos) || base.editMode !== value.editMode || !same(base.bodyPose, value.bodyPose);
+    return !base || !same(base.face, value.face) || base.time !== value.time || base.name !== value.name || !same(base.servos, value.servos) || base.editMode !== value.editMode || !same(base.bodyPose, value.bodyPose);
   }
   function snapshot() {
     return { action: JSON.parse(timeline.exportJSON()), time: timeline.getState().time,
