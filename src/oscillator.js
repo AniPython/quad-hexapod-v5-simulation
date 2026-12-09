@@ -70,7 +70,6 @@ export function createOscillator(controller, {
   onBeforeApply = () => {}, onPose = () => {}, onChange = () => {},
 } = {}) {
   let parameters = validateOscillatorParameters(oscillatorGaits.forward);
-  let eyeLook = '';
   let preset = 'forward';
   let time = 0;
   let speed = 1;
@@ -80,7 +79,7 @@ export function createOscillator(controller, {
   let steps = 3;
   let status = 'stopped';
   function getState() {
-    return { time, speed, loop, eyeLook, name, description, steps, status, preset, parameters: Object.fromEntries(fields.map((field) => [field, [...parameters[field]]])) };
+    return { time, speed, loop, name, description, steps, status, preset, parameters: Object.fromEntries(fields.map((field) => [field, [...parameters[field]]])) };
   }
   function emit(reason) { onChange(getState(), reason); }
   function apply() {
@@ -92,16 +91,10 @@ export function createOscillator(controller, {
     // 校验成功后整体替换；不让错误参数改变正在播放的旧动作。
     parameters = validated;
     preset = presetId;
-    if (presetId) eyeLook = ({ turnLeft: 'left', strafeLeft: 'left', turnRight: 'right', strafeRight: 'right' })[presetId] ?? '';
     time = 0;
     status = 'stopped';
     apply();
     emit('parameters');
-  }
-  function setEyeLook(value) {
-    if (!['', 'left', 'right', 'center'].includes(value)) throw new Error('OLED 视线无效');
-    eyeLook = value;
-    emit('metadata');
   }
   function setMetadata(nextName, nextDescription) {
     if (typeof nextName !== 'string' || !nextName.trim() || nextName.length > 120) throw new Error('动作名称需为 1～120 个字符');
@@ -161,7 +154,7 @@ export function createOscillator(controller, {
     apply();
     emit('tick');
   }
-  function exportJSON() { return JSON.stringify({ type: 'oscillator', robot: activeRobot.id, name, description, steps, ...(eyeLook ? { eyeLook } : {}), ...getState().parameters }, null, 2); }
+  function exportJSON() { return JSON.stringify({ type: 'oscillator', robot: activeRobot.id, name, description, steps, ...getState().parameters }, null, 2); }
   function importJSON(json) {
     const data = JSON.parse(json);
     validateMotionRobot(data);
@@ -189,12 +182,9 @@ export function createOscillator(controller, {
     if (!Number.isSafeInteger(nextSteps) || nextSteps < 1 || !Number.isFinite(Math.max(...current.period) * nextSteps)) {
       throw new Error('步数必须是大于 0 的整数');
     }
-    const look = data.eyeLook ?? '';
-    if (!['', 'left', 'right', 'center'].includes(look)) throw new Error('OLED 视线无效');
-    eyeLook = look;
     setParameters(current);
     setMetadata(data.name ?? '自定义步态动作', data.description ?? '');
     setSteps(nextSteps);
   }
-  return { getState, setEyeLook, setParameters, setMetadata, setSteps, seek, setLoop, play, pause, stop, setSpeed, tick, exportJSON, importJSON };
+  return { getState, setParameters, setMetadata, setSteps, seek, setLoop, play, pause, stop, setSpeed, tick, exportJSON, importJSON };
 }

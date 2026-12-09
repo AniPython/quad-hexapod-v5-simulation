@@ -16,13 +16,14 @@ function setup(frames = []) {
 }
 const frame = (time, angle) => ({ time, servos: pose(angle) });
 
-test('OLED 帧指令可随动作导出再导入，未设置表情的帧保持空白', () => {
+test('旧表情字段在动作导入时移除，关键帧姿态保持完整', () => {
   const { timeline } = setup([{ ...frame(0, 90), face: { mood: 'happy', look: 'left' } },
-    frame(200, 90), { ...frame(400, 90), face: { blink: true } }]);
+    { ...frame(400, 120), face: { blink: true } }]);
   const restored = setup().timeline;
   restored.importJSON(timeline.exportJSON());
-  assert.deepEqual(restored.getState().keyframes.map(item => item.face),
-    [{ mood: 'happy', look: 'left' }, undefined, { blink: true }]);
+  const frames = restored.getState().keyframes;
+  assert.deepEqual(frames.map(item => item.servos), [pose(90), pose(120)]);
+  assert.equal(frames.some(item => Object.hasOwn(item, 'face')), false);
 });
 
 test('完整 12 关节在不等长区间按 degree 线性插值', () => {

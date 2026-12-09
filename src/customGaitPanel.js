@@ -54,7 +54,6 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     return [field, controls.map(({ input }) => input)];
   }));
   const name = get('gait-motion-name');
-  const eyeLook = get('gait-eye-look');
   const description = get('gait-motion-description');
   const steps = get('gait-motion-steps');
   const radios = [...panel.querySelectorAll('[name="gait-edit-mode"]')];
@@ -181,7 +180,6 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     closeArrayPanel();
     radios.forEach((radio) => { radio.checked = (radio.value === 'editable') === editable; });
     name.disabled = !editable;
-    eyeLook.disabled = !editable;
     description.disabled = !editable;
     steps.disabled = !editable;
     fields.forEach((field) => {
@@ -216,7 +214,6 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     if (reason !== 'metadata' || document.activeElement !== name) name.value = state.name;
     if (reason !== 'metadata' || document.activeElement !== description) description.value = state.description;
     if (reason !== 'metadata' || document.activeElement !== steps) steps.value = String(state.steps);
-    eyeLook.value = state.eyeLook;
     const duration = Math.max(...state.parameters.period);
     const previewRange = state.loop ? duration : duration * state.steps;
     const displayTime = state.loop && state.status !== 'stopped' ? state.time % duration : Math.min(state.time, previewRange);
@@ -354,7 +351,6 @@ export function createCustomGaitPanel({ onTemporaryGaitActivate = () => {} } = {
     action(() => oscillator.setMetadata(name.value, description.value));
   }
   listen(name, 'input', () => { if (name.value.trim()) updateMetadata(); });
-  listen(eyeLook, 'change', () => action(() => oscillator.setEyeLook(eyeLook.value)));
   listen(description, 'input', updateMetadata);
   listen(name, 'change', updateMetadata);
   listen(description, 'change', updateMetadata);

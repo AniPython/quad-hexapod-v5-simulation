@@ -65,18 +65,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
     return button;
   });
   modeBar.append(frameMode);
-  function faceSelect(title, options) {
-    const label = document.createElement('label');
-    label.textContent = title;
-    const select = document.createElement('select');
-    for (const [value, text] of options) select.add(new Option(text, value));
-    label.append(select);
-    modeBar.append(label);
-    return select;
-  }
-  const mood = faceSelect('OLED 眼形', [['', '沿用'], ['normal', '普通'], ['happy', '开心'], ['angry', '生气'], ['tired', '疲倦']]);
-  const look = faceSelect('视线', [['', '沿用'], ['center', '居中'], ['left', '向左'], ['right', '向右']]);
-  const blink = faceSelect('眨眼', [['', '无'], ['once', '一次']]);
   const modeConfirmLabel = document.createElement('label');
   modeConfirmLabel.className = 'frame-mode-confirm-toggle';
   modeConfirmLabel.innerHTML = '<input type="checkbox" checked><span>二次确认</span>';
@@ -297,10 +285,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
       const existing = new Set(keyframes.map(frame => frame.id));
       selectedFrameIds = new Set([...selectedFrameIds].filter(id => existing.has(id)));
     }
-    mood.value = draft?.face?.mood ?? '';
-    look.value = draft?.face?.look ?? '';
-    blink.value = draft?.face?.blink ? 'once' : '';
-    for (const select of [mood, look, blink]) select.disabled = !editable || status === 'playing';
     const at = draft ? draft.time : Math.round(time);
     const validTime = Number.isSafeInteger(at) && at >= 0;
     if (document.activeElement !== draftTime) draftTime.value = at === null ? '' : String(at);
@@ -623,14 +607,6 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   listen(autoSave, 'change', () => { finishEdit(); render(); });
   for (const input of [draftTime, draftName]) listen(input, 'blur', finishEdit);
   listen(draftTime, 'input', () => action(() => editor.setDraft('time', draftTime.value.trim() ? Number(draftTime.value) : null)));
-  for (const select of [mood, look, blink]) listen(select, 'change', () => action(() => {
-    const face = {};
-    if (mood.value) face.mood = mood.value;
-    if (look.value) face.look = look.value;
-    if (blink.value) face.blink = true;
-    editor.setDraft('face', Object.keys(face).length ? face : undefined);
-    finishEdit();
-  }));
   listen(draftName, 'input', () => action(() => editor.setDraft('name', draftName.value)));
   for (const input of [nameInput, descriptionInput]) listen(input, 'focusout', () => editor?.endGesture());
   listen(descriptionInput, 'blur', () => action(() => editor.setMetadata('description', descriptionInput.value)));

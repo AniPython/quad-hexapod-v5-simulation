@@ -24,11 +24,6 @@ export function frameMetadata(frame = {}) {
   const rx = bodyPose.rx ?? 0, ry = bodyPose.ry ?? 0;
   if (![rx, ry].every(value => Number.isFinite(value) && Math.abs(value) <= 25)) throw new Error('身体姿态坐标无效：RX/RY');
   if (frame.id !== undefined && (typeof frame.id !== 'string' || !frame.id.trim())) throw new Error('关键帧 UUID 无效');
-  const face = frame.face;
-  if (face != null && (typeof face !== 'object' || Array.isArray(face)
-    || (face.mood !== undefined && !['normal', 'happy', 'angry', 'tired'].includes(face.mood))
-    || (face.look !== undefined && !['center', 'left', 'right'].includes(face.look))
-    || (face.blink !== undefined && typeof face.blink !== 'boolean'))) throw new Error('OLED 表情无效');
-  return { ...(face && Object.keys(face).length ? { face: { ...face } } : {}), id: frame.id ?? newFrameId(), editMode, markerColor,
+  return { id: frame.id ?? newFrameId(), editMode, markerColor,
     bodyPose: { x: bodyPose.x, y: bodyPose.y, r: bodyPose.r, z, rx, ry } };
 }
