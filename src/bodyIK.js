@@ -7,7 +7,13 @@ export function createBodyBasePose(z = 30) {
   return Object.fromEntries(bodyServoOrder.map(name => [name, name.endsWith('D') ? z : 90]));
 }
 export const bodyBasePose = createBodyBasePose();
-const rotation = activeRobot.rootQuaternion ? new Quaternion().fromArray(activeRobot.rootQuaternion) : new Quaternion();
+// Body geometry is stored in robot display coordinates (X right, Y forward, Z up).
+// Quad CAD already gets its display-to-world rotation from rootQuaternion; the
+// hexapod keeps display coordinates in its model, so convert them to Three.js
+// world coordinates (X right, Y up, -Z forward) here.
+const rotation = activeRobot.rootQuaternion
+  ? new Quaternion().fromArray(activeRobot.rootQuaternion)
+  : new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 const center = activeRobot.id === 'quad'
   ? new Vector3(0.033, 0.04, 0.018600037)
   : new Vector3(...activeRobot.legAssemblies.reduce((sum, { name }) => {
