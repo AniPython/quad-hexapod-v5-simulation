@@ -52,7 +52,7 @@ export function createTimelinePanel({ onEditModeChange = () => {}, onTemporaryAc
   frameMode.setAttribute('aria-label', '关键帧编辑类型');
   frameMode.innerHTML = '<option value="servo">关节角度</option>'
     + '<option value="foot">足尖位置</option>'
-    + (activeRobot.id === 'quad' ? '<option value="body">身体姿态</option>' : '');
+    + '<option value="body">身体姿态</option>';
   const modeBar = document.createElement('div');
   modeBar.className = 'frame-mode-bar';
   modeBar.innerHTML = '<span class="frame-mode-caption">当前帧编辑方式</span><div class="frame-mode-buttons" role="group" aria-label="当前帧编辑方式"></div>';

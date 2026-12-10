@@ -31,7 +31,6 @@ export function validateKeyframes(input, config = robotConfig) {
     }
     if (frame.name !== undefined && typeof frame.name !== 'string') throw new Error('关键帧名称必须是文本');
     const metadata = frameMetadata(frame);
-    if (metadata.editMode === 'body' && activeRobot.id !== 'quad') throw new Error('身体姿态帧仅适用于四足');
     if (ids.has(metadata.id)) throw new Error('关键帧 UUID 重复');
     ids.add(metadata.id);
     return { ...metadata, name: frame.name?.trim() ?? '', time: frame.time, servos: Object.fromEntries(names.map((name) => [name, servos[name]])) };

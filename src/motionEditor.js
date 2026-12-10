@@ -1,10 +1,10 @@
 import { frameMetadata, newFrameId, zeroBodyPose } from './frameMetadata.js';
-import { bodyBasePose, createBodyBasePose } from './bodyIK.js';
+import { bodyBasePose, bodyServoOrder, createBodyBasePose } from './bodyIK.js';
 import { poses } from './poses.js';
 import { frameColor } from './frameColors.js';
 
 export function presetBodyPose(servos) {
-  const z = servos.LFD;
+  const z = servos[bodyServoOrder[0]];
   if (!Number.isFinite(z) || z < 0 || z > 90 || z % 5 !== 0) return null;
   const base = createBodyBasePose(z);
   return Object.keys(servos).length === Object.keys(base).length

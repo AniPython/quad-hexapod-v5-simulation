@@ -55,6 +55,8 @@ export const hexapod = {
   purchaseUrl: 'https://www.baidu.com/',
   bodyNode: '身体', rootNode: 'STEP_Root', rootQuaternion: null,
   calibration: 'hexapod-crouched-90-v1',
+  // 六条双关节腿同时驱动时，增加内部 PGS 迭代以减少电机与铰链约束间的过冲抖动。
+  solver: { iterations: 48, internalPgsIterations: 8 },
   jointDefinitions, legAssemblies, bodyAttachments, pivotGeometry, footPadCenters,
   stand: Object.fromEntries(jointDefinitions.map(({ name }) => [name, name.endsWith('D') ? 30 : 90])),
 };

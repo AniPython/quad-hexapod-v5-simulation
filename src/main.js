@@ -252,18 +252,16 @@ const viewportToolbar = createViewportToolbar({
   viewport, modelRoot, scene, camera, controls, grid, axes,
   getSimulation: () => simulation, collisionButton,
 });
-if (activeRobot.id === 'quad') {
-  bodyPosePanel = createBodyPosePanel({
-    camera, controls, canvas: renderer.domElement, modelRoot,
-    onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
-    onPose: (angles, bodyPose) => {
-      servoPanel.syncAngles(angles, '身体姿态编辑 · 舵机目标角度');
-      timelinePanel.poseEdited(bodyPose);
-    },
-    onEditEnd: () => timelinePanel.endPoseEdit(),
-  });
-  bodyPosePanel.setEditable(poseEditable && currentFrameMode === 'body');
-}
+bodyPosePanel = createBodyPosePanel({
+  camera, controls, canvas: renderer.domElement, modelRoot,
+  onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },
+  onPose: (angles, bodyPose) => {
+    servoPanel.syncAngles(angles, '身体姿态编辑 · 舵机目标角度');
+    timelinePanel.poseEdited(bodyPose);
+  },
+  onEditEnd: () => timelinePanel.endPoseEdit(),
+});
+bodyPosePanel.setEditable(poseEditable && currentFrameMode === 'body');
 footPosePanel = createFootPosePanel({
   camera, controls, canvas: renderer.domElement, modelRoot,
   onBeforeEdit: () => { pausePlayers(); timelinePanel.beforePoseEdit(); },

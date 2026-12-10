@@ -29,7 +29,7 @@ export function createRobotPhysics(model, scene, {
   world.timestep = fixedStepSeconds;
   // 轻上肢夹在身体与下肢之间，需要更多迭代约束两端铰链，避免拖动时轴心分离和侧摆。
   world.numSolverIterations = physicalConfig.solver.iterations;
-  // 内部 PGS 迭代使相邻铰链与电机约束共同收敛，降低四足连续驱动时的角度抖动。
+  // 内部 PGS 迭代使相邻铰链与电机约束共同收敛，降低连续驱动时的角度抖动。
   world.numInternalPgsIterations = physicalConfig.solver.internalPgsIterations;
   world.lengthUnit = 0.15; // 模型单位按米，机器人约 15cm。
   const bindings = [];
