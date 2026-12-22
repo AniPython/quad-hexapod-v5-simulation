@@ -8,8 +8,8 @@ const stand = previousModelPoseToCurrent(activeRobot.stand);
 export const poses = Object.freeze(Object.fromEntries(Object.entries({
   stand,
   lieDown: Object.fromEntries(Object.keys(stand).map(name => [name, 90])),
-  liftLeftFront: { ...stand, LFD: stand.LFD + 60 },
-  liftRightFront: { ...stand, RFD: stand.RFD + 60 },
+  liftLeftFront: { ...stand, LFD: stand.LFD + 60, ...(activeRobot.id === 'quad' && { RFU: 135 }) },
+  liftRightFront: { ...stand, RFD: stand.RFD + 60, ...(activeRobot.id === 'quad' && { LFU: 135 }) },
   lowerBody: Object.fromEntries(Object.entries(stand).map(([name, angle]) => [name, angle + (name.endsWith('D') ? 25 : 0)])),
   // 新零位改变了可达范围，升高保留 5° 余量，不使用已越界的旧版角度。
   raiseBody: Object.fromEntries(Object.entries(stand).map(([name, angle]) => [name, name.endsWith('D') ? Math.max(5, angle - 25) : angle])),
