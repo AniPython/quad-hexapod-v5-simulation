@@ -2,6 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Robot Studio · 机器人动作编辑</title>
   </head>
@@ -9,7 +10,10 @@
     <main id="app" aria-label="可旋转、缩放和平移的三维场景">
       <aside class="scene-hint">左键拖动旋转 · 滚轮缩放 · 右键拖动平移</aside>
     </main>
-    <aside class="servo-panel" aria-labelledby="servo-panel-title">
+    <aside class="sidebar">
+      <button class="link-button" type="button" popovertarget="related-links">相关链接</button>
+      <nav id="related-links" popover aria-label="相关链接"></nav>
+      <section class="servo-panel" aria-labelledby="servo-panel-title">
       <header class="panel-header">
         <span class="panel-kicker">ROBOT STUDIO</span>
         <h1 id="servo-panel-title">动作控制</h1>
@@ -19,7 +23,6 @@
             <option value="hexapod">六足 · 12 舵机</option>
           </select>
         </label>
-        <a id="robot-purchase" class="robot-purchase" href="https://www.qq.com/" target="_blank" rel="noopener noreferrer">购买四足机器人</a>
         <p id="robot-switch-hint" class="panel-description" role="status" hidden></p>
       </header>
       <button id="reset-all" type="button">回到起点</button>
@@ -60,6 +63,7 @@
         <div id="oscillator-gait-buttons" class="pose-buttons"></div>
         <h3 class="action-subheading">临时动作</h3>
         <button id="temporary-gait" class="temporary-motion-button" type="button" disabled>未载入</button>
+      </section>
       </section>
     </aside>
     <section id="timeline-panel" aria-labelledby="timeline-title">
@@ -316,6 +320,7 @@
         <p id="motion-sample-status" class="motion-sample-status" role="status" aria-live="polite"></p>
       </div>
     </section>
+    <script type="module" src="/src/relatedLinks.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

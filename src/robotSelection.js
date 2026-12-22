@@ -3,9 +3,6 @@ import { activeRobot, robotProfiles, robotStorageKey, servoCount } from './robot
 export function initializeRobotSelection({ capture }) {
   const selector = document.querySelector('#robot-model');
   selector.value = activeRobot.id;
-  const purchase = document.querySelector('#robot-purchase');
-  purchase.href = activeRobot.purchaseUrl;
-  purchase.textContent = `购买${activeRobot.label}`;
   function showSwitchError(message) {
     const status = document.querySelector('#robot-switch-hint');
     status.textContent = message;
