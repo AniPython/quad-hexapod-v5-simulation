@@ -50,7 +50,7 @@ export const footPadCenters = Object.freeze({
 });
 
 export const hexapod = {
-  id: 'hexapod', label: '六足机器人', modelUrl: '/models/hexapod.glb',
+  id: 'hexapod', label: '六足机器人', modelUrl: './models/hexapod.glb',
   bodyNode: '身体', rootNode: 'STEP_Root', rootQuaternion: null,
   calibration: 'hexapod-crouched-90-v1',
   // 六条双关节腿同时驱动时，增加内部 PGS 迭代以减少电机与铰链约束间的过冲抖动。

@@ -39,7 +39,7 @@ const footPadCenters = {
 };
 
 export const quad = {
-  id: 'quad', label: '四足机器人', modelUrl: '/models/quad.glb',
+  id: 'quad', label: '四足机器人', modelUrl: './models/quad.glb',
   bodyNode: 'body', rootNode: 'STEP_Root',
   // 原始 +X/+Y/+Z → 场景 -Z/-X/+Y；只转换根节点，局部标定数据保持原坐标。
   rootQuaternion: [-0.5, 0.5, 0.5, 0.5],
